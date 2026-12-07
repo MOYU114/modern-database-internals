@@ -1,9 +1,8 @@
 # 现代数据库与分布式存储实现
 
-> **从单机内核、分布式共识到 OLAP 与向量多模架构**  
-> 在线阅读站点（GitHub Pages）：https://moyu114.github.io/modern-database-internals/
+> **从单机内核、分布式共识、查询优化到 OLAP 与向量多模架构**
 >
-> 本书基于公开论文、官方文档与主流开源系统实现（MySQL InnoDB、PostgreSQL、RocksDB、ClickHouse、Apache Doris、StarRocks、Milvus、LanceDB、Qdrant、Apache HugeGraph、Apache Kafka、Lucene/Elasticsearch 等），系统拆解：**单机存储引擎内核 → 分布式事务与一致性 → 现代 OLAP 架构 → 向量与多模数据库实现 → 可靠性与性能调优 → 主流产品架构对比 → 外围数据管道与读模型**。
+> 本书基于公开论文、官方文档与主流开源系统实现（MySQL InnoDB、PostgreSQL、RocksDB、DuckDB、ClickHouse、Apache Doris、StarRocks、Milvus、LanceDB、Qdrant、Apache HugeGraph、Apache Kafka、Lucene/Elasticsearch 等），系统拆解：**单机存储引擎内核 → 分布式事务与一致性 → 查询执行引擎与 CBO 优化器 → 现代 OLAP 架构 → 向量与多模数据库实现 → 可靠性与性能调优 → 主流产品架构对比 → 外围数据管道与读模型**。
 
 ---
 
@@ -21,41 +20,48 @@
 - [01-事务与并发控制（MVCC 与分布式提交）](./02-分布式系统与控制面/01-事务与并发控制（MVCC与分布式提交）.md)
 - [02-分布式数据库架构设计（分片、复制与一致性）](./02-分布式系统与控制面/02-分布式数据库架构设计（分片、复制与一致性）.md)
 
-### 第三部分：OLAP 现代架构主线
-- [01-查询执行引擎（火山模型与向量化）](./03-OLAP现代架构主线/01-查询执行引擎（火山模型与向量化）.md)
-- [02-OLTP 与 OLAP 架构取舍](./03-OLAP现代架构主线/02-OLTP与OLAP架构取舍.md)
+### 第三部分：查询引擎与查询优化（Execution & CBO）
+- [模块总览：一条 SQL 的优化与执行全周期](./03-查询引擎与查询优化/README.md)
+- [01-查询执行模型：火山、向量化与延迟物化](./03-查询引擎与查询优化/01-查询执行模型：火山、向量化与延迟物化.md) — Volcano、列式 DataChunk、SIMD 过滤与 Late Materialization
+- [02-查询编译（JIT）与多核并行调度（Morsel-Driven）](./03-查询引擎与查询优化/02-查询编译（JIT）与多核并行调度（Morsel-Driven）.md) — HyPer Produce/Consume、LLVM JIT 与 Morsel-Driven 推式调度
+- [03-核心物理算子：Hash Join、聚合与分布式 Shuffle](./03-查询引擎与查询优化/03-核心物理算子：Hash Join、聚合与分布式 Shuffle.md) — Radix/非分区 Hash Join、Runtime Filter、Spill 与分布式 Exchange
+- [04-查询优化器内核：逻辑重写、RBO 与 Cascades CBO](./03-查询引擎与查询优化/04-查询优化器内核：逻辑重写、RBO 与 Cascades CBO.md) — 谓词下推、子查询去关联、System R 与 Cascades Memo 搜索
+- [05-基数估计与代价模型：为什么优化器会选错计划](./03-查询引擎与查询优化/05-基数估计与代价模型：为什么优化器会选错计划.md) — 等深直方图、MCV/HLL、独立性假设陷阱与自适应执行 AQE
+
+### 第四部分：现代 OLAP 架构与 ClickHouse 深度解析
+- [01-OLTP 与 OLAP 架构取舍](./04-OLAP现代架构与ClickHouse/01-OLTP与OLAP架构取舍.md)
 - **ClickHouse 深度解析**：
-  - [01-ClickHouse 架构概览](./03-OLAP现代架构主线/ClickHouse深度解析/01-ClickHouse架构概览.md)
-  - [02-MergeTree 存储与表引擎](./03-OLAP现代架构主线/ClickHouse深度解析/02-MergeTree存储与表引擎.md)
-  - [03-写入路径、Part 合并与生命周期](./03-OLAP现代架构主线/ClickHouse深度解析/03-写入路径、Part合并与生命周期.md)
-  - [04-查询加速、索引与向量化执行](./03-OLAP现代架构主线/ClickHouse深度解析/04-查询加速、索引与向量化执行.md)
+  - [01-ClickHouse 架构概览](./04-OLAP现代架构与ClickHouse/ClickHouse深度解析/01-ClickHouse架构概览.md)
+  - [02-MergeTree 存储与表引擎](./04-OLAP现代架构与ClickHouse/ClickHouse深度解析/02-MergeTree存储与表引擎.md)
+  - [03-写入路径、Part 合并与生命周期](./04-OLAP现代架构与ClickHouse/ClickHouse深度解析/03-写入路径、Part合并与生命周期.md)
+  - [04-查询加速、索引与向量化执行](./04-OLAP现代架构与ClickHouse/ClickHouse深度解析/04-查询加速、索引与向量化执行.md)
 
-### 第四部分：向量与多模数据库实现（Milvus + LanceDB 双标杆）
-- [模块总览与四层学习路线](./04-向量与多模数据库实现/README.md)
-- **基础与原理**：[01-底层实现](./04-向量与多模数据库实现/01-向量数据库底层实现.md) · [02-索引与混合检索](./04-向量与多模数据库实现/02-索引加速与混合检索执行.md) · [03-产品架构与选型](./04-向量与多模数据库实现/03-向量数据库产品架构与选型.md) · [04-LanceDB 快速导读](./04-向量与多模数据库实现/04-LanceDB与Lance列式格式初探.md)
-- **Milvus 深度解析**：[01-系统架构与存算分离](./04-向量与多模数据库实现/Milvus深度解析/01-Milvus系统架构与存算分离.md) · [02-写入链路与Segment](./04-向量与多模数据库实现/Milvus深度解析/02-写入链路、WAL与Segment生命周期.md) · [03-Knowhere与过滤检索](./04-向量与多模数据库实现/Milvus深度解析/03-Knowhere引擎、索引构建与过滤检索.md) · [04-分布式查询与多租户](./04-向量与多模数据库实现/Milvus深度解析/04-分布式查询执行、一致性与多租户治理.md)
-- **LanceDB 与 Lance 深度解析**：[01-无RowGroup物理布局](./04-向量与多模数据库实现/LanceDB深度解析/01-Lance文件格式与无RowGroup物理布局.md) · [02-Fragment与Manifest](./04-向量与多模数据库实现/LanceDB深度解析/02-表层机制：Fragment、Manifest与动态更新.md) · [03-磁盘索引流水线](./04-向量与多模数据库实现/LanceDB深度解析/03-磁盘向量索引流水线：IVF-PQ、IVF-RQ与HNSW.md) · [04-多模态执行与AI生态](./04-向量与多模数据库实现/LanceDB深度解析/04-多模态查询执行、混合检索与AI生态集成.md)
-- **Qdrant 与关系/OLAP 融合引擎**：[01-Qdrant Filterable HNSW](./04-向量与多模数据库实现/Qdrant与融合引擎补充/01-Qdrant内核：Filterable-HNSW与基数估计选路.md) · [02-pgvector与Doris・StarRocks・ClickHouse](./04-向量与多模数据库实现/Qdrant与融合引擎补充/02-关系与OLAP引擎原生向量实现（pgvector与Doris・StarRocks・ClickHouse）.md)
+### 第五部分：向量与多模数据库实现（Milvus + LanceDB 双标杆）
+- [模块总览与四层学习路线](./05-向量与多模数据库实现/README.md)
+- **基础与原理**：[01-底层实现](./05-向量与多模数据库实现/01-向量数据库底层实现.md) · [02-索引与混合检索](./05-向量与多模数据库实现/02-索引加速与混合检索执行.md) · [03-产品架构与选型](./05-向量与多模数据库实现/03-向量数据库产品架构与选型.md) · [04-LanceDB 快速导读](./05-向量与多模数据库实现/04-LanceDB与Lance列式格式初探.md)
+- **Milvus 深度解析**：[01-系统架构与存算分离](./05-向量与多模数据库实现/Milvus深度解析/01-Milvus系统架构与存算分离.md) · [02-写入链路与Segment](./05-向量与多模数据库实现/Milvus深度解析/02-写入链路、WAL与Segment生命周期.md) · [03-Knowhere与过滤检索](./05-向量与多模数据库实现/Milvus深度解析/03-Knowhere引擎、索引构建与过滤检索.md) · [04-分布式查询与多租户](./05-向量与多模数据库实现/Milvus深度解析/04-分布式查询执行、一致性与多租户治理.md)
+- **LanceDB 与 Lance 深度解析**：[01-无RowGroup物理布局](./05-向量与多模数据库实现/LanceDB深度解析/01-Lance文件格式与无RowGroup物理布局.md) · [02-Fragment与Manifest](./05-向量与多模数据库实现/LanceDB深度解析/02-表层机制：Fragment、Manifest与动态更新.md) · [03-磁盘索引流水线](./05-向量与多模数据库实现/LanceDB深度解析/03-磁盘向量索引流水线：IVF-PQ、IVF-RQ与HNSW.md) · [04-多模态执行与AI生态](./05-向量与多模数据库实现/LanceDB深度解析/04-多模态查询执行、混合检索与AI生态集成.md)
+- **Qdrant 与关系/OLAP 融合引擎**：[01-Qdrant Filterable HNSW](./05-向量与多模数据库实现/Qdrant与融合引擎补充/01-Qdrant内核：Filterable-HNSW与基数估计选路.md) · [02-pgvector与Doris・StarRocks・ClickHouse](./05-向量与多模数据库实现/Qdrant与融合引擎补充/02-关系与OLAP引擎原生向量实现（pgvector与Doris・StarRocks・ClickHouse）.md)
 
-### 第五部分：治理、安全与可观测性
-- [01-可靠性、可观测性与性能诊断](./05-治理安全与可观测性/01-可靠性可观测性与性能诊断.md)
-- [02-系统可靠性与运行实践](./05-治理安全与可观测性/02-系统可靠性与运行实践.md)
-- [03-数据库性能分析与调优方法论](./05-治理安全与可观测性/03-数据库性能分析与调优方法论.md)
+### 第六部分：治理、安全与可观测性
+- [01-可靠性、可观测性与性能诊断](./06-治理安全与可观测性/01-可靠性可观测性与性能诊断.md)
+- [02-系统可靠性与运行实践](./06-治理安全与可观测性/02-系统可靠性与运行实践.md)
+- [03-数据库性能分析与调优方法论](./06-治理安全与可观测性/03-数据库性能分析与调优方法论.md)
 
-### 第六部分：主流产品架构与横向对比
-- [模块总览](./06-主流产品架构与横向对比/README.md)
+### 第七部分：主流产品架构与横向对比
+- [模块总览](./07-主流产品架构与横向对比/README.md)
 - **跨产品横向对比**：
-  - [01-关系型与 OLAP 数据库架构横向对比](./06-主流产品架构与横向对比/横向对比/01-关系型与OLAP数据库架构横向对比.md) — MySQL / PostgreSQL / ClickHouse / Apache Doris / StarRocks
-  - [02-主流向量数据库架构横向对比](./06-主流产品架构与横向对比/横向对比/02-主流向量数据库架构横向对比.md) — Milvus / LanceDB / Qdrant / pgvector / OLAP 原生向量
-- **单产品全景架构解析**：[MySQL](./06-主流产品架构与横向对比/产品架构/MySQL/架构解析.md) · [PostgreSQL](./06-主流产品架构与横向对比/产品架构/PostgreSQL/架构解析.md) · [ClickHouse](./06-主流产品架构与横向对比/产品架构/ClickHouse/架构解析.md) · [Apache Doris](./06-主流产品架构与横向对比/产品架构/Apache-Doris/架构解析.md) · [StarRocks](./06-主流产品架构与横向对比/产品架构/StarRocks/架构解析.md) · [Apache HugeGraph](./06-主流产品架构与横向对比/产品架构/Apache-HugeGraph/架构解析.md)
+  - [01-关系型与 OLAP 数据库架构横向对比](./07-主流产品架构与横向对比/横向对比/01-关系型与OLAP数据库架构横向对比.md) — MySQL / PostgreSQL / ClickHouse / Apache Doris / StarRocks
+  - [02-主流向量数据库架构横向对比](./07-主流产品架构与横向对比/横向对比/02-主流向量数据库架构横向对比.md) — Milvus / LanceDB / Qdrant / pgvector / OLAP 原生向量
+- **单产品全景架构解析**：[MySQL](./07-主流产品架构与横向对比/产品架构/MySQL/架构解析.md) · [PostgreSQL](./07-主流产品架构与横向对比/产品架构/PostgreSQL/架构解析.md) · [ClickHouse](./07-主流产品架构与横向对比/产品架构/ClickHouse/架构解析.md) · [Apache Doris](./07-主流产品架构与横向对比/产品架构/Apache-Doris/架构解析.md) · [StarRocks](./07-主流产品架构与横向对比/产品架构/StarRocks/架构解析.md) · [Apache HugeGraph](./07-主流产品架构与横向对比/产品架构/Apache-HugeGraph/架构解析.md)
 
-### 第七部分：外围数据管道与读模型
-- [00-全链路概览](./07-外围数据管道与读模型/00-全链路概览.md)
-- [01-消息系统与事件驱动](./07-外围数据管道与读模型/01-消息系统与事件驱动.md)
-- [02-对象存储与存储桶](./07-外围数据管道与读模型/02-对象存储与存储桶.md)
-- [03-搜索引擎与读模型](./07-外围数据管道与读模型/03-搜索引擎与读模型.md)
-- [04-异步一致性与数据同步](./07-外围数据管道与读模型/04-异步一致性与数据同步.md)
-- 应用接入参考：`07-外围数据管道与读模型/应用接入参考/`（网关、缓存、微服务、SQL/NoSQL 接入）
+### 第八部分：外围数据管道与读模型
+- [00-全链路概览](./08-外围数据管道与读模型/00-全链路概览.md)
+- [01-消息系统与事件驱动](./08-外围数据管道与读模型/01-消息系统与事件驱动.md)
+- [02-对象存储与存储桶](./08-外围数据管道与读模型/02-对象存储与存储桶.md)
+- [03-搜索引擎与读模型](./08-外围数据管道与读模型/03-搜索引擎与读模型.md)
+- [04-异步一致性与数据同步](./08-外围数据管道与读模型/04-异步一致性与数据同步.md)
+- 应用接入参考：`08-外围数据管道与读模型/应用接入参考/`（网关、缓存、微服务、SQL/NoSQL 接入）
 
 ### 附录
 - [数据库术语表](./appendices/数据库术语表.md)

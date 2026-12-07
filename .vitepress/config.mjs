@@ -7,7 +7,7 @@ const base = process.env.VITEPRESS_BASE || '/'
 export default withMermaid({
   lang: 'zh-CN',
   title: '现代数据库与分布式存储实现',
-  description: '从单机内核、分布式共识到 OLAP 与向量多模架构的开源技术书籍',
+  description: '从单机内核、分布式共识、查询优化到 OLAP 与向量多模架构的开源技术书籍',
   base,
   cleanUrls: true,
   lastUpdated: true,
@@ -17,20 +17,18 @@ export default withMermaid({
     lineNumbers: false
   },
 
-  mermaid: {
-    // Mermaid default config
-  },
+  mermaid: {},
 
   themeConfig: {
     siteTitle: '现代数据库与分布式存储实现',
 
     nav: [
       { text: '目录总览', link: '/README' },
-      { text: '存储内核', link: '/01-存储内核与物理布局/01-存储系统全景与设计权衡' },
-      { text: '分布式与 OLAP', link: '/02-分布式系统与控制面/01-事务与并发控制（MVCC与分布式提交）' },
-      { text: '向量数据库', link: '/04-向量与多模数据库实现/README' },
-      { text: '产品架构对比', link: '/06-主流产品架构与横向对比/README' },
-      { text: '数据管道', link: '/07-外围数据管道与读模型/00-全链路概览' }
+      { text: '存储与分布式', link: '/01-存储内核与物理布局/01-存储系统全景与设计权衡' },
+      { text: '查询引擎与优化', link: '/03-查询引擎与查询优化/README' },
+      { text: 'OLAP 与 ClickHouse', link: '/04-OLAP现代架构与ClickHouse/ClickHouse深度解析/01-ClickHouse架构概览' },
+      { text: '向量数据库', link: '/05-向量与多模数据库实现/README' },
+      { text: '产品架构对比', link: '/07-主流产品架构与横向对比/README' }
     ],
 
     sidebar: [
@@ -61,104 +59,115 @@ export default withMermaid({
         ]
       },
       {
-        text: '第三部分：OLAP 现代架构主线',
+        text: '第三部分：查询引擎与查询优化',
         collapsed: false,
         items: [
-          { text: '09 查询执行引擎（火山与向量化）', link: '/03-OLAP现代架构主线/01-查询执行引擎（火山模型与向量化）' },
-          { text: '10 OLTP 与 OLAP 架构取舍', link: '/03-OLAP现代架构主线/02-OLTP与OLAP架构取舍' },
+          { text: '模块总览：SQL 全生命周期', link: '/03-查询引擎与查询优化/README' },
+          { text: '01 执行模型：火山、向量化与延迟物化', link: '/03-查询引擎与查询优化/01-查询执行模型：火山、向量化与延迟物化' },
+          { text: '02 查询编译（JIT）与 Morsel-Driven 调度', link: '/03-查询引擎与查询优化/02-查询编译（JIT）与多核并行调度（Morsel-Driven）' },
+          { text: '03 核心算子：Hash Join、聚合与 Shuffle', link: '/03-查询引擎与查询优化/03-核心物理算子：Hash Join、聚合与分布式 Shuffle' },
+          { text: '04 优化器内核：RBO 与 Cascades CBO', link: '/03-查询引擎与查询优化/04-查询优化器内核：逻辑重写、RBO 与 Cascades CBO' },
+          { text: '05 基数估计与代价模型（Cost Model）', link: '/03-查询引擎与查询优化/05-基数估计与代价模型：为什么优化器会选错计划' }
+        ]
+      },
+      {
+        text: '第四部分：现代 OLAP 与 ClickHouse',
+        collapsed: false,
+        items: [
+          { text: '01 OLTP 与 OLAP 架构取舍', link: '/04-OLAP现代架构与ClickHouse/01-OLTP与OLAP架构取舍' },
           {
             text: 'ClickHouse 深度解析',
-            collapsed: true,
+            collapsed: false,
             items: [
-              { text: '01 ClickHouse 架构概览', link: '/03-OLAP现代架构主线/ClickHouse深度解析/01-ClickHouse架构概览' },
-              { text: '02 MergeTree 存储与表引擎', link: '/03-OLAP现代架构主线/ClickHouse深度解析/02-MergeTree存储与表引擎' },
-              { text: '03 写入路径、Part 合并与生命周期', link: '/03-OLAP现代架构主线/ClickHouse深度解析/03-写入路径、Part合并与生命周期' },
-              { text: '04 查询加速、索引与向量化执行', link: '/03-OLAP现代架构主线/ClickHouse深度解析/04-查询加速、索引与向量化执行' }
+              { text: '01 ClickHouse 架构概览', link: '/04-OLAP现代架构与ClickHouse/ClickHouse深度解析/01-ClickHouse架构概览' },
+              { text: '02 MergeTree 存储与表引擎', link: '/04-OLAP现代架构与ClickHouse/ClickHouse深度解析/02-MergeTree存储与表引擎' },
+              { text: '03 写入路径、Part 合并与生命周期', link: '/04-OLAP现代架构与ClickHouse/ClickHouse深度解析/03-写入路径、Part合并与生命周期' },
+              { text: '04 查询加速、索引与向量化执行', link: '/04-OLAP现代架构与ClickHouse/ClickHouse深度解析/04-查询加速、索引与向量化执行' }
             ]
           }
         ]
       },
       {
-        text: '第四部分：向量与多模数据库实现',
-        collapsed: false,
+        text: '第五部分：向量与多模数据库实现',
+        collapsed: true,
         items: [
-          { text: '专题总览与学习路线', link: '/04-向量与多模数据库实现/README' },
-          { text: '01 向量数据库底层实现', link: '/04-向量与多模数据库实现/01-向量数据库底层实现' },
-          { text: '02 索引加速与混合检索执行', link: '/04-向量与多模数据库实现/02-索引加速与混合检索执行' },
-          { text: '03 向量数据库产品架构与选型', link: '/04-向量与多模数据库实现/03-向量数据库产品架构与选型' },
-          { text: '04 LanceDB 与 Lance 格式初探', link: '/04-向量与多模数据库实现/04-LanceDB与Lance列式格式初探' },
+          { text: '专题总览与学习路线', link: '/05-向量与多模数据库实现/README' },
+          { text: '01 向量数据库底层实现', link: '/05-向量与多模数据库实现/01-向量数据库底层实现' },
+          { text: '02 索引加速与混合检索执行', link: '/05-向量与多模数据库实现/02-索引加速与混合检索执行' },
+          { text: '03 向量数据库产品架构与选型', link: '/05-向量与多模数据库实现/03-向量数据库产品架构与选型' },
+          { text: '04 LanceDB 与 Lance 格式初探', link: '/05-向量与多模数据库实现/04-LanceDB与Lance列式格式初探' },
           {
             text: 'Milvus 深度解析',
             collapsed: true,
             items: [
-              { text: '01 系统架构与存算分离', link: '/04-向量与多模数据库实现/Milvus深度解析/01-Milvus系统架构与存算分离' },
-              { text: '02 写入链路、WAL 与 Segment', link: '/04-向量与多模数据库实现/Milvus深度解析/02-写入链路、WAL与Segment生命周期' },
-              { text: '03 Knowhere 引擎与过滤检索', link: '/04-向量与多模数据库实现/Milvus深度解析/03-Knowhere引擎、索引构建与过滤检索' },
-              { text: '04 分布式查询与多租户治理', link: '/04-向量与多模数据库实现/Milvus深度解析/04-分布式查询执行、一致性与多租户治理' }
+              { text: '01 系统架构与存算分离', link: '/05-向量与多模数据库实现/Milvus深度解析/01-Milvus系统架构与存算分离' },
+              { text: '02 写入链路、WAL 与 Segment', link: '/05-向量与多模数据库实现/Milvus深度解析/02-写入链路、WAL与Segment生命周期' },
+              { text: '03 Knowhere 引擎与过滤检索', link: '/05-向量与多模数据库实现/Milvus深度解析/03-Knowhere引擎、索引构建与过滤检索' },
+              { text: '04 分布式查询与多租户治理', link: '/05-向量与多模数据库实现/Milvus深度解析/04-分布式查询执行、一致性与多租户治理' }
             ]
           },
           {
             text: 'LanceDB 与 Lance 深度解析',
             collapsed: true,
             items: [
-              { text: '01 无 RowGroup 物理布局', link: '/04-向量与多模数据库实现/LanceDB深度解析/01-Lance文件格式与无RowGroup物理布局' },
-              { text: '02 Fragment、Manifest 与动态更新', link: '/04-向量与多模数据库实现/LanceDB深度解析/02-表层机制：Fragment、Manifest与动态更新' },
-              { text: '03 磁盘向量索引流水线', link: '/04-向量与多模数据库实现/LanceDB深度解析/03-磁盘向量索引流水线：IVF-PQ、IVF-RQ与HNSW' },
-              { text: '04 多模态执行与 AI 生态集成', link: '/04-向量与多模数据库实现/LanceDB深度解析/04-多模态查询执行、混合检索与AI生态集成' }
+              { text: '01 无 RowGroup 物理布局', link: '/05-向量与多模数据库实现/LanceDB深度解析/01-Lance文件格式与无RowGroup物理布局' },
+              { text: '02 Fragment、Manifest 与动态更新', link: '/05-向量与多模数据库实现/LanceDB深度解析/02-表层机制：Fragment、Manifest与动态更新' },
+              { text: '03 磁盘向量索引流水线', link: '/05-向量与多模数据库实现/LanceDB深度解析/03-磁盘向量索引流水线：IVF-PQ、IVF-RQ与HNSW' },
+              { text: '04 多模态执行与 AI 生态集成', link: '/05-向量与多模数据库实现/LanceDB深度解析/04-多模态查询执行、混合检索与AI生态集成' }
             ]
           },
           {
             text: 'Qdrant 与融合引擎补充',
             collapsed: true,
             items: [
-              { text: '01 Qdrant：Filterable HNSW', link: '/04-向量与多模数据库实现/Qdrant与融合引擎补充/01-Qdrant内核：Filterable-HNSW与基数估计选路' },
-              { text: '02 关系与 OLAP 原生向量实现', link: '/04-向量与多模数据库实现/Qdrant与融合引擎补充/02-关系与OLAP引擎原生向量实现（pgvector与Doris・StarRocks・ClickHouse）' }
+              { text: '01 Qdrant：Filterable HNSW', link: '/05-向量与多模数据库实现/Qdrant与融合引擎补充/01-Qdrant内核：Filterable-HNSW与基数估计选路' },
+              { text: '02 关系与 OLAP 原生向量实现', link: '/05-向量与多模数据库实现/Qdrant与融合引擎补充/02-关系与OLAP引擎原生向量实现（pgvector与Doris・StarRocks・ClickHouse）' }
             ]
           }
         ]
       },
       {
-        text: '第五部分：治理、可观测与性能调优',
+        text: '第六部分：治理、可观测与性能调优',
         collapsed: true,
         items: [
-          { text: '01 可靠性、可观测性与性能诊断', link: '/05-治理安全与可观测性/01-可靠性可观测性与性能诊断' },
-          { text: '02 系统可靠性与运行实践', link: '/05-治理安全与可观测性/02-系统可靠性与运行实践' },
-          { text: '03 数据库性能分析与调优方法论', link: '/05-治理安全与可观测性/03-数据库性能分析与调优方法论' }
+          { text: '01 可靠性、可观测性与性能诊断', link: '/06-治理安全与可观测性/01-可靠性可观测性与性能诊断' },
+          { text: '02 系统可靠性与运行实践', link: '/06-治理安全与可观测性/02-系统可靠性与运行实践' },
+          { text: '03 数据库性能分析与调优方法论', link: '/06-治理安全与可观测性/03-数据库性能分析与调优方法论' }
         ]
       },
       {
-        text: '第六部分：主流产品架构与横向对比',
+        text: '第七部分：主流产品架构与横向对比',
         collapsed: true,
         items: [
-          { text: '模块总览', link: '/06-主流产品架构与横向对比/README' },
-          { text: '横向对比：关系型与 OLAP 架构', link: '/06-主流产品架构与横向对比/横向对比/01-关系型与OLAP数据库架构横向对比' },
-          { text: '横向对比：主流向量数据库架构', link: '/06-主流产品架构与横向对比/横向对比/02-主流向量数据库架构横向对比' },
-          { text: 'MySQL 8.4 LTS 架构解析', link: '/06-主流产品架构与横向对比/产品架构/MySQL/架构解析' },
-          { text: 'PostgreSQL 18 架构解析', link: '/06-主流产品架构与横向对比/产品架构/PostgreSQL/架构解析' },
-          { text: 'ClickHouse 25.8+ 架构解析', link: '/06-主流产品架构与横向对比/产品架构/ClickHouse/架构解析' },
-          { text: 'Apache Doris 3.x 架构解析', link: '/06-主流产品架构与横向对比/产品架构/Apache-Doris/架构解析' },
-          { text: 'StarRocks 架构解析', link: '/06-主流产品架构与横向对比/产品架构/StarRocks/架构解析' },
-          { text: 'Apache HugeGraph 架构解析', link: '/06-主流产品架构与横向对比/产品架构/Apache-HugeGraph/架构解析' }
+          { text: '模块总览', link: '/07-主流产品架构与横向对比/README' },
+          { text: '横向对比：关系型与 OLAP 架构', link: '/07-主流产品架构与横向对比/横向对比/01-关系型与OLAP数据库架构横向对比' },
+          { text: '横向对比：主流向量数据库架构', link: '/07-主流产品架构与横向对比/横向对比/02-主流向量数据库架构横向对比' },
+          { text: 'MySQL 8.4 LTS 架构解析', link: '/07-主流产品架构与横向对比/产品架构/MySQL/架构解析' },
+          { text: 'PostgreSQL 18 架构解析', link: '/07-主流产品架构与横向对比/产品架构/PostgreSQL/架构解析' },
+          { text: 'ClickHouse 25.8+ 架构解析', link: '/07-主流产品架构与横向对比/产品架构/ClickHouse/架构解析' },
+          { text: 'Apache Doris 3.x 架构解析', link: '/07-主流产品架构与横向对比/产品架构/Apache-Doris/架构解析' },
+          { text: 'StarRocks 架构解析', link: '/07-主流产品架构与横向对比/产品架构/StarRocks/架构解析' },
+          { text: 'Apache HugeGraph 架构解析', link: '/07-主流产品架构与横向对比/产品架构/Apache-HugeGraph/架构解析' }
         ]
       },
       {
-        text: '第七部分：外围数据管道与读模型',
+        text: '第八部分：外围数据管道与读模型',
         collapsed: true,
         items: [
-          { text: '00 全链路概览', link: '/07-外围数据管道与读模型/00-全链路概览' },
-          { text: '01 消息系统与事件驱动', link: '/07-外围数据管道与读模型/01-消息系统与事件驱动' },
-          { text: '02 对象存储与存储桶', link: '/07-外围数据管道与读模型/02-对象存储与存储桶' },
-          { text: '03 搜索引擎与读模型', link: '/07-外围数据管道与读模型/03-搜索引擎与读模型' },
-          { text: '04 异步一致性与数据同步', link: '/07-外围数据管道与读模型/04-异步一致性与数据同步' },
+          { text: '00 全链路概览', link: '/08-外围数据管道与读模型/00-全链路概览' },
+          { text: '01 消息系统与事件驱动', link: '/08-外围数据管道与读模型/01-消息系统与事件驱动' },
+          { text: '02 对象存储与存储桶', link: '/08-外围数据管道与读模型/02-对象存储与存储桶' },
+          { text: '03 搜索引擎与读模型', link: '/08-外围数据管道与读模型/03-搜索引擎与读模型' },
+          { text: '04 异步一致性与数据同步', link: '/08-外围数据管道与读模型/04-异步一致性与数据同步' },
           {
             text: '应用接入参考',
             collapsed: true,
             items: [
-              { text: '01 网关与流量治理', link: '/07-外围数据管道与读模型/应用接入参考/01-网关与流量治理' },
-              { text: '02 缓存与一致性', link: '/07-外围数据管道与读模型/应用接入参考/02-缓存与一致性' },
-              { text: '03 微服务配置与服务发现', link: '/07-外围数据管道与读模型/应用接入参考/03-微服务配置与服务发现' },
-              { text: '04 SQL 与事务事实源', link: '/07-外围数据管道与读模型/应用接入参考/04-SQL与事务事实源' },
-              { text: '05 NoSQL 与缓存型数据服务', link: '/07-外围数据管道与读模型/应用接入参考/05-NoSQL与缓存型数据服务' }
+              { text: '01 网关与流量治理', link: '/08-外围数据管道与读模型/应用接入参考/01-网关与流量治理' },
+              { text: '02 缓存与一致性', link: '/08-外围数据管道与读模型/应用接入参考/02-缓存与一致性' },
+              { text: '03 微服务配置与服务发现', link: '/08-外围数据管道与读模型/应用接入参考/03-微服务配置与服务发现' },
+              { text: '04 SQL 与事务事实源', link: '/08-外围数据管道与读模型/应用接入参考/04-SQL与事务事实源' },
+              { text: '05 NoSQL 与缓存型数据服务', link: '/08-外围数据管道与读模型/应用接入参考/05-NoSQL与缓存型数据服务' }
             ]
           }
         ]
