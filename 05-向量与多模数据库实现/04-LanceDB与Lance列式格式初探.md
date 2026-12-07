@@ -4,7 +4,7 @@
 >
 > 参考依据：Lance / LanceDB 官方架构文档与文件格式规范。
 >
-> [返回向量模块总览](./README.md) · [上一篇：向量数据库产品架构与选型](./03-向量数据库产品架构与选型.md) · [ClickHouse MergeTree 对比](../04-OLAP现代架构与ClickHouse/ClickHouse深度解析/02-MergeTree存储与表引擎.md)
+> [返回向量模块总览](./README.md) · [上一篇：向量数据库产品架构与选型](./03-向量数据库产品架构与选型.md) · [ClickHouse MergeTree 对比](../04-OLAP现代架构与ClickHouse/03-MergeTree存储与表引擎.md)
 
 ---
 

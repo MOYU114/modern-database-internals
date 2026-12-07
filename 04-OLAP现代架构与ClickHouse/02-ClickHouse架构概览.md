@@ -1,4 +1,4 @@
-# 11. ClickHouse 专题引言
+# 02 ClickHouse 架构概览
 
 从这章开始，文稿不再只是把 ClickHouse 当作联机分析处理 (Online Analytical Processing, OLAP) 的一个案例，而是把它作为独立研究对象。原因很简单：ClickHouse 不是“把列存做快一点”这么简单，它把表引擎、排序键、稀疏主键、数据分片 (part)、归并维护 (merge)、物化视图 (Materialized View)、投影 (Projection)、聚合状态 (Aggregation State) 和分布式查询组织成了一整套分析型数据库方法论。若只把它当作“一个会结构化查询语言 (Structured Query Language, SQL) 的列式库”，很容易误解它的设计边界。
 
@@ -9,9 +9,9 @@
 3. 为什么插入策略、数据分片 (parts) 数量、变更重写 (mutation) 和归并维护 (merge) 会直接决定系统上限。
 4. 为什么查询加速不只是“建个索引”，而是要同时考虑优化器重写、投影 (Projection)、物化视图 (Materialized View)、聚合状态 (Aggregation State)、连接 (JOIN) 策略与底层执行引擎。
 
-## 11.1 为什么 ClickHouse 值得单独研究
+## 2.1 为什么 ClickHouse 值得单独研究
 
-### 11.1.1 它代表一种完整的分析型数据库路线
+### 2.1.1 它代表一种完整的分析型数据库路线
 
 ClickHouse 值得单独研究，不是因为它“热门”，而是因为它把分析型数据库的几条关键路线都拉通了：
 
@@ -23,7 +23,7 @@ ClickHouse 值得单独研究，不是因为它“热门”，而是因为它把
 
 这意味着它既可以作为一个产品学习，也可以作为理解“现代 OLAP 数据库为什么这样设计”的研究样本。
 
-### 11.1.2 它和 OLTP 数据库的问题域不同
+### 2.1.2 它和 OLTP 数据库的问题域不同
 
 如果把 ClickHouse 和 InnoDB 按同一把尺子衡量，很容易得出错误结论。InnoDB 优先解决的是：
 
@@ -41,9 +41,9 @@ ClickHouse 值得单独研究，不是因为它“热门”，而是因为它把
 
 所以，ClickHouse 的很多设计都应该从“分析型工作负载”出发，而不是拿事务型数据库的直觉去批评它。
 
-## 11.2 研究方法：从 SQL Reference 反推物理设计
+## 2.2 研究方法：从 SQL Reference 反推物理设计
 
-### 11.2.1 为什么要从 SQL Reference 倒推
+### 2.2.1 为什么要从 SQL Reference 倒推
 
 研究 ClickHouse 的一个有效方法，是从 `SQL Reference`（SQL 参考）中那些看起来“只是语法”的对象倒推到底层结构。例如：
 
@@ -54,7 +54,7 @@ ClickHouse 值得单独研究，不是因为它“热门”，而是因为它把
 
 这说明 ClickHouse 的 SQL 层并不是一层薄包装，它暴露出来的很多对象，本身就是物理设计接口。
 
-### 11.2.2 SQL 语义与底层组织强耦合
+### 2.2.2 SQL 语义与底层组织强耦合
 
 在许多关系型数据库里，SQL 与底层物理结构相对解耦：表建好了，索引再补，优化器再决定计划。ClickHouse 则更强烈地要求用户在模式设计 (schema) 阶段就参与物理设计：
 
@@ -65,9 +65,9 @@ ClickHouse 值得单独研究，不是因为它“热门”，而是因为它把
 
 因此，研究 ClickHouse 不能只看 SQL 会不会写，更要看每个 SQL 对象背后在磁盘和后台线程里意味着什么。
 
-## 11.3 ClickHouse 的典型工作负载
+## 2.3 ClickHouse 的典型工作负载
 
-### 11.3.1 它擅长什么
+### 2.3.1 它擅长什么
 
 ClickHouse 最擅长的，是以下类型工作负载：
 
@@ -84,7 +84,7 @@ ClickHouse 最擅长的，是以下类型工作负载：
 3. 写入多为追加写或批量写。
 4. 能接受围绕查询模式来设计模式 (schema)。
 
-### 11.3.2 它不擅长什么
+### 2.3.2 它不擅长什么
 
 ClickHouse 的非目标场景同样重要：
 
@@ -95,9 +95,9 @@ ClickHouse 的非目标场景同样重要：
 
 这不是 ClickHouse “做不到”，而是这些问题不是它优先优化的目标函数。
 
-## 11.4 ClickHouse 端到端查询架构与新 Analyzer 演进
+## 2.4 ClickHouse 端到端查询架构与新 Analyzer 演进
 
-理解 ClickHouse 不仅要看存储层的 `MergeTree`，还要看一条 SQL 如何穿越解析、语义分析、逻辑与物理优化、并行流水线，最终落到列文件读取上。这与[第三部分：查询引擎与查询优化总览](../../03-查询引擎与查询优化/README.md)所拆解的通用执行与优化架构高度呼应，但 ClickHouse 在每一层都做了面向高吞吐列式分析的工程取舍：
+理解 ClickHouse 不仅要看存储层的 `MergeTree`，还要看一条 SQL 如何穿越解析、语义分析、逻辑与物理优化、并行流水线，最终落到列文件读取上。这与[第三部分：查询引擎与查询优化总览](../03-查询引擎与查询优化/README.md)所拆解的通用执行与优化架构高度呼应，但 ClickHouse 在每一层都做了面向高吞吐列式分析的工程取舍：
 
 ```mermaid
 flowchart TD
@@ -119,7 +119,7 @@ flowchart TD
 | QueryPipeline | `IProcessor` / `Chunk` / `PipelineExecutor` | 推拉混合 DAG 调度、多核工作窃取、两级聚合与多态 JOIN | `EXPLAIN PIPELINE` |
 | MergeTree 存储层 | `primary.idx` / Skip Index / `.mrk` / `.bin` | 稀疏主键二分裁剪、跳数索引过滤、Mark 级两阶段读取与列块解压 | `EXPLAIN indexes = 1` |
 
-### 11.4.1 新 Analyzer（`enable_analyzer = 1`）取代旧 Interpreter 的工程意义
+### 2.4.1 新 Analyzer（`enable_analyzer = 1`）取代旧 Interpreter 的工程意义
 
 在 ClickHouse 24.x 之前，查询分析长期由 `InterpreterSelectQuery` 与一系列散落在源码各处的 AST 重写器直接承担。这种架构在早期迭代极快，但随着 CTE、窗口函数、复杂多表 `JOIN`、嵌套子查询与分布式查询不断叠加，基于原始语法树（AST）直接改写的缺陷日益凸显：不同子句的别名与作用域解析规则不统一，逻辑优化往往依赖脆弱的语法节点匹配，且单机与分布式执行路径容易出现语义分歧。
 
@@ -130,7 +130,7 @@ ClickHouse 24.x 起默认启用的**新 Analyzer**（由 `enable_analyzer = 1` �
 3. **分布式查询语义一致性**：协调节点与远端分片共享同一套 Query Tree 表达与裁剪逻辑，减少了分布式 `GLOBAL JOIN`、视图展开以及阶段性聚合拆分时的行为偏差。
 4. **为 CBO 与高级物理规划奠基**：新 Analyzer 将“语义分析与逻辑重写”从 `QueryPlan` 物理构建中清晰解耦，使后续引入列级轻量统计信息（Column Statistics）、更智能的 `JOIN` 选路与多表规划具备稳固的中间表示基础设施。
 
-### 11.4.2 观察 Analyzer 与 QueryPlan 的分层输出
+### 2.4.2 观察 Analyzer 与 QueryPlan 的分层输出
 
 在 ClickHouse 24.x+ 中，可以通过同一条分析 SQL 逐层观察 Query Tree 与物理计划的衔接：
 
@@ -164,9 +164,9 @@ GROUP BY country;
 2. `EXPLAIN PLAN indexes = 1, actions = 1` 展示 `QueryPlan` 应用规则优化后的算子栈，包括 `ReadFromMergeTree` 的分区裁剪与稀疏主键 Granule 过滤命中率、自动改写进入 `PREWHERE` 的过滤列，以及被裁剪掉的冗余投影列。
 3. `EXPLAIN PIPELINE` 展示最终实例化出的 `IProcessor` 执行图与并发度（受 `max_threads` 约束），直观反映多流扫描、并发聚合与最终归并的拓扑形态。
 
-这种从 `Query Tree` 到 `QueryPlan` 再到 `QueryPipeline` 的清晰分层，既保留了 ClickHouse 将存储裁剪与向量化执行垂直打穿的高吞吐优势，又补齐了传统分析引擎长期欠缺的规范化逻辑层。关于 `QueryPlan` 的具体优化 Pass、`PREWHERE` 两阶段读取、`IProcessor` 图调度引擎以及 LLVM JIT / 动态 SIMD 的底层机制，将在[第 14 章：查询加速、索引与向量化执行](./04-查询加速、索引与向量化执行.md)展开源码级拆解。
+这种从 `Query Tree` 到 `QueryPlan` 再到 `QueryPipeline` 的清晰分层，既保留了 ClickHouse 将存储裁剪与向量化执行垂直打穿的高吞吐优势，又补齐了传统分析引擎长期欠缺的规范化逻辑层。关于 `QueryPlan` 的具体优化 Pass、`PREWHERE` 两阶段读取、`IProcessor` 图调度引擎以及 LLVM JIT / 动态 SIMD 的底层机制，将在[第 14 章：查询加速、索引与向量化执行](./05-查询加速、索引与向量化执行.md)展开源码级拆解。
 
-## 11.5 一个研究切面：用户行为日志平台
+## 2.5 一个研究切面：用户行为日志平台
 
 为了让后面三章更具体，后续分析统一围绕一个实例：用户行为日志平台。数据特征如下：
 
@@ -181,13 +181,13 @@ GROUP BY country;
 
 这个例子典型地符合 ClickHouse 的目标工作负载，也最容易把排序键、分区键、聚合状态、物化视图和投影 (projection) 的设计关系串起来。
 
-## 11.6 后续三章的研究主线
+## 2.6 后续三章的研究主线
 
 后面三章会按下面三条主线展开：
 
-1. [第 12 章：MergeTree 存储与表引擎](./02-MergeTree存储与表引擎.md)：表引擎、排序键、分区键、TTL 和数据类型，回答“数据怎么放”。
-2. [第 13 章：写入路径、Part 合并与生命周期](./03-写入路径、Part合并与生命周期.md)：插入、parts、merge、mutation 与复制，回答“数据怎么进、怎么变、怎么被后台维护”。
-3. [第 14 章：查询加速、索引与向量化执行](./04-查询加速、索引与向量化执行.md)：优化器哲学、`PREWHERE` 延迟物化、数据跳过 (Data Skipping)、`IProcessor` 执行流水线、LLVM JIT / SIMD、物化视图与投影、连接 (JOIN) 与分组聚合 (GROUP BY)，回答“查询为什么能快，以及什么时候会慢”。
+1. [第 12 章：MergeTree 存储与表引擎](./03-MergeTree存储与表引擎.md)：表引擎、排序键、分区键、TTL 和数据类型，回答“数据怎么放”。
+2. [第 13 章：写入路径、Part 合并与生命周期](./04-写入路径、Part合并与生命周期.md)：插入、parts、merge、mutation 与复制，回答“数据怎么进、怎么变、怎么被后台维护”。
+3. [第 14 章：查询加速、索引与向量化执行](./05-查询加速、索引与向量化执行.md)：优化器哲学、`PREWHERE` 延迟物化、数据跳过 (Data Skipping)、`IProcessor` 执行流水线、LLVM JIT / SIMD、物化视图与投影、连接 (JOIN) 与分组聚合 (GROUP BY)，回答“查询为什么能快，以及什么时候会慢”。
 
 这样组织的目的，是把 ClickHouse 从“一个工具”还原成“一个有清晰物理设计哲学的数据库系统”。
 

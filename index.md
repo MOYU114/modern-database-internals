@@ -31,7 +31,7 @@ features:
     linkText: "进入第三部分"
   - title: "现代 OLAP 与 ClickHouse 深度解析"
     details: "从 OLTP/OLAP 架构分水岭切入，深入解剖 ClickHouse MergeTree 物理布局、Analyzer 优化、PREWHERE 延迟物化与 Processor Pipeline。"
-    link: "/04-OLAP现代架构与ClickHouse/ClickHouse深度解析/01-ClickHouse架构概览"
+    link: "/04-OLAP现代架构与ClickHouse/02-ClickHouse架构概览"
     linkText: "进入第四部分"
   - title: "向量与多模数据库双标杆"
     details: "以 Milvus（云原生流批分离）与 LanceDB/Lance（无 RowGroup 列式文件湖）为主线，辅以 Qdrant、pgvector 及 OLAP 原生向量解析。"

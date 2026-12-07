@@ -1,4 +1,4 @@
-# 3. 核心物理算子：Hash Join、聚合与分布式 Shuffle
+# 03 核心物理算子：Hash Join、聚合与分布式 Shuffle
 
 > [返回模块总览](./README.md) · [上一篇](./02-查询编译（JIT）与多核并行调度（Morsel-Driven）.md) · [下一篇](<./04-查询优化器内核：逻辑重写、RBO 与 Cascades CBO.md>)
 

@@ -23,7 +23,7 @@
 | --- | --- | --- |
 | **关系型数据库（OLTP）** | **MySQL 8.4 LTS** | [MySQL 架构解析](./产品架构/MySQL/架构解析.md) · [InnoDB 索引与查询优化](<../01-存储内核与物理布局/06-实战专题：MySQL InnoDB索引与查询优化.md>) |
 | **关系型数据库（OLTP）** | **PostgreSQL 18** | [PostgreSQL 架构解析](./产品架构/PostgreSQL/架构解析.md) · [pgvector 0.8+ 内核解析](../05-向量与多模数据库实现/Qdrant与融合引擎补充/02-关系与OLAP引擎原生向量实现（pgvector与Doris・StarRocks・ClickHouse）.md) |
-| **分析型数据库（OLAP）** | **ClickHouse** | [ClickHouse 架构解析](./产品架构/ClickHouse/架构解析.md) · [MergeTree 与内核深度解析（4 篇）](../04-OLAP现代架构与ClickHouse/ClickHouse深度解析/01-ClickHouse架构概览.md) · [USearch HNSW 与 QBit](../05-向量与多模数据库实现/Qdrant与融合引擎补充/02-关系与OLAP引擎原生向量实现（pgvector与Doris・StarRocks・ClickHouse）.md) |
+| **分析型数据库（OLAP）** | **ClickHouse** | [ClickHouse 架构解析](./产品架构/ClickHouse/架构解析.md) · [MergeTree 与内核深度解析（4 篇）](../04-OLAP现代架构与ClickHouse/02-ClickHouse架构概览.md) · [USearch HNSW 与 QBit](../05-向量与多模数据库实现/Qdrant与融合引擎补充/02-关系与OLAP引擎原生向量实现（pgvector与Doris・StarRocks・ClickHouse）.md) |
 | **分析型数据库（OLAP）** | **Apache Doris 3.x** | [Apache Doris 架构解析](./产品架构/Apache-Doris/架构解析.md) · [Segment 级 ANN 索引解析](../05-向量与多模数据库实现/Qdrant与融合引擎补充/02-关系与OLAP引擎原生向量实现（pgvector与Doris・StarRocks・ClickHouse）.md) |
 | **分析型数据库（OLAP）** | **StarRocks** | [StarRocks 架构解析](./产品架构/StarRocks/架构解析.md) · [Segment 级向量索引解析](../05-向量与多模数据库实现/Qdrant与融合引擎补充/02-关系与OLAP引擎原生向量实现（pgvector与Doris・StarRocks・ClickHouse）.md) |
 | **向量与多模数据库** | **Milvus / LanceDB / Qdrant** | [Milvus 深度解析（4 篇）](../05-向量与多模数据库实现/Milvus深度解析/01-Milvus系统架构与存算分离.md) · [LanceDB 与 Lance 深度解析（4 篇）](../05-向量与多模数据库实现/LanceDB深度解析/01-Lance文件格式与无RowGroup物理布局.md) · [Qdrant 内核解析](../05-向量与多模数据库实现/Qdrant与融合引擎补充/01-Qdrant内核：Filterable-HNSW与基数估计选路.md) |

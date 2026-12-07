@@ -30,11 +30,10 @@
 
 ### 第四部分：现代 OLAP 架构与 ClickHouse 深度解析
 - [01-OLTP 与 OLAP 架构取舍](./04-OLAP现代架构与ClickHouse/01-OLTP与OLAP架构取舍.md)
-- **ClickHouse 深度解析**：
-  - [01-ClickHouse 架构概览](./04-OLAP现代架构与ClickHouse/ClickHouse深度解析/01-ClickHouse架构概览.md)
-  - [02-MergeTree 存储与表引擎](./04-OLAP现代架构与ClickHouse/ClickHouse深度解析/02-MergeTree存储与表引擎.md)
-  - [03-写入路径、Part 合并与生命周期](./04-OLAP现代架构与ClickHouse/ClickHouse深度解析/03-写入路径、Part合并与生命周期.md)
-  - [04-查询加速、索引与向量化执行](./04-OLAP现代架构与ClickHouse/ClickHouse深度解析/04-查询加速、索引与向量化执行.md)
+- [02-ClickHouse 架构概览](./04-OLAP现代架构与ClickHouse/02-ClickHouse架构概览.md)
+- [03-ClickHouse MergeTree 存储与表引擎](./04-OLAP现代架构与ClickHouse/03-MergeTree存储与表引擎.md)
+- [04-ClickHouse 写入路径、Part 合并与生命周期](./04-OLAP现代架构与ClickHouse/04-写入路径、Part合并与生命周期.md)
+- [05-ClickHouse 查询加速、索引与向量化执行](./04-OLAP现代架构与ClickHouse/05-查询加速、索引与向量化执行.md)
 
 ### 第五部分：向量与多模数据库实现（Milvus + LanceDB 双标杆）
 - [模块总览与四层学习路线](./05-向量与多模数据库实现/README.md)

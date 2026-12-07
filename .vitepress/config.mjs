@@ -26,7 +26,7 @@ export default withMermaid({
       { text: '目录总览', link: '/README' },
       { text: '存储与分布式', link: '/01-存储内核与物理布局/01-存储系统全景与设计权衡' },
       { text: '查询引擎与优化', link: '/03-查询引擎与查询优化/README' },
-      { text: 'OLAP 与 ClickHouse', link: '/04-OLAP现代架构与ClickHouse/ClickHouse深度解析/01-ClickHouse架构概览' },
+      { text: 'OLAP 与 ClickHouse', link: '/04-OLAP现代架构与ClickHouse/02-ClickHouse架构概览' },
       { text: '向量数据库', link: '/05-向量与多模数据库实现/README' },
       { text: '产品架构对比', link: '/07-主流产品架构与横向对比/README' }
     ],
@@ -54,8 +54,8 @@ export default withMermaid({
         text: '第二部分：分布式系统与控制面',
         collapsed: false,
         items: [
-          { text: '07 事务与并发控制（MVCC 与锁）', link: '/02-分布式系统与控制面/01-事务与并发控制（MVCC与分布式提交）' },
-          { text: '08 分布式架构（分片、Raft 与 Percolator）', link: '/02-分布式系统与控制面/02-分布式数据库架构设计（分片、复制与一致性）' }
+          { text: '01 事务与并发控制（MVCC 与锁）', link: '/02-分布式系统与控制面/01-事务与并发控制（MVCC与分布式提交）' },
+          { text: '02 分布式架构（分片、Raft 与 Percolator）', link: '/02-分布式系统与控制面/02-分布式数据库架构设计（分片、复制与一致性）' }
         ]
       },
       {
@@ -75,16 +75,10 @@ export default withMermaid({
         collapsed: false,
         items: [
           { text: '01 OLTP 与 OLAP 架构取舍', link: '/04-OLAP现代架构与ClickHouse/01-OLTP与OLAP架构取舍' },
-          {
-            text: 'ClickHouse 深度解析',
-            collapsed: false,
-            items: [
-              { text: '01 ClickHouse 架构概览', link: '/04-OLAP现代架构与ClickHouse/ClickHouse深度解析/01-ClickHouse架构概览' },
-              { text: '02 MergeTree 存储与表引擎', link: '/04-OLAP现代架构与ClickHouse/ClickHouse深度解析/02-MergeTree存储与表引擎' },
-              { text: '03 写入路径、Part 合并与生命周期', link: '/04-OLAP现代架构与ClickHouse/ClickHouse深度解析/03-写入路径、Part合并与生命周期' },
-              { text: '04 查询加速、索引与向量化执行', link: '/04-OLAP现代架构与ClickHouse/ClickHouse深度解析/04-查询加速、索引与向量化执行' }
-            ]
-          }
+          { text: '02 ClickHouse 架构概览', link: '/04-OLAP现代架构与ClickHouse/02-ClickHouse架构概览' },
+          { text: '03 ClickHouse MergeTree 存储与表引擎', link: '/04-OLAP现代架构与ClickHouse/03-MergeTree存储与表引擎' },
+          { text: '04 ClickHouse 写入路径、Part 合并与生命周期', link: '/04-OLAP现代架构与ClickHouse/04-写入路径、Part合并与生命周期' },
+          { text: '05 ClickHouse 查询加速、索引与向量化执行', link: '/04-OLAP现代架构与ClickHouse/05-查询加速、索引与向量化执行' }
         ]
       },
       {

@@ -1,4 +1,4 @@
-# 关系与 OLAP 引擎原生向量实现：pgvector 与 Doris・StarRocks・ClickHouse
+# 02 关系与 OLAP 引擎原生向量实现：pgvector 与 Doris・StarRocks・ClickHouse
 
 > [返回向量专题总览](../README.md) · [上一章：Qdrant内核](./01-Qdrant内核：Filterable-HNSW与基数估计选路.md)
 

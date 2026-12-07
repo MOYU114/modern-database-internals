@@ -1,4 +1,4 @@
-# 4. 查询优化器内核：逻辑重写、RBO 与 Cascades CBO
+# 04 查询优化器内核：逻辑重写、RBO 与 Cascades CBO
 
 > [返回模块总览](./README.md) · [上一篇](<./03-核心物理算子：Hash Join、聚合与分布式 Shuffle.md>) · [下一篇](./05-基数估计与代价模型：为什么优化器会选错计划.md)
 

@@ -1,4 +1,4 @@
-# 13. ClickHouse 写入路径与生命周期
+# 04 ClickHouse 写入路径、Part 合并与生命周期
 
 ClickHouse 的写入路径和事务数据库最大的不同，不在于“它也会写磁盘”，而在于它把写入、可见性、后台归并维护 (merge)、变更重写 (mutation) 和复制看成同一条生命周期上的不同阶段。对 ClickHouse 来说，真正的系统健康度常常不由单次插入 (INSERT) 决定，而由数据分片 (parts) 数量、归并维护 (merge) 压力、变更重写 (mutation) 队列和复制延迟共同决定。
 
@@ -8,9 +8,9 @@ ClickHouse 的写入路径和事务数据库最大的不同，不在于“它也
 2. 为什么变更重写 (mutation) 很昂贵。
 3. 为什么复制与分布式写入的成本，最终也会落回数据分片 (parts) 和后台线程池。
 
-## 13.1 插入策略 (Insert Strategy) 与数据分片 (Parts)
+## 4.1 插入策略 (Insert Strategy) 与数据分片 (Parts)
 
-### 13.1.1 INSERT 最终写出的不是“几行数据”，而是 part
+### 4.1.1 INSERT 最终写出的不是“几行数据”，而是 part
 
 ClickHouse 写入完成后，物理上最关键的产物不是某个页修改，而是新的数据分片 (part)。一个 part 可以粗略理解为：
 
@@ -20,7 +20,7 @@ ClickHouse 写入完成后，物理上最关键的产物不是某个页修改，
 
 这意味着：每一次插入，最终都可能增加一个新的物理数据单元，而后续查询和 merge 都要面对它。
 
-### 13.1.2 为什么小批量插入会伤系统
+### 4.1.2 为什么小批量插入会伤系统
 
 如果应用持续以很小批次插入，例如每秒数百次、每次几百行，ClickHouse 会产生大量小 part。问题很快会出现：
 
@@ -31,7 +31,7 @@ ClickHouse 写入完成后，物理上最关键的产物不是某个页修改，
 
 因此，ClickHouse 的“写入快”有前提：它更偏好批量写，而不是极高频率的小事务式写入。
 
-### 13.1.3 一个实例：日志采集管道
+### 4.1.3 一个实例：日志采集管道
 
 假设日志平台每 100ms 就向 ClickHouse 插入一小批事件。短期看似乎实时性很好，但长期会导致：
 
@@ -47,9 +47,9 @@ ClickHouse 写入完成后，物理上最关键的产物不是某个页修改，
 
 这说明写入策略不是客户端小优化，而是 ClickHouse 存储健康度的一部分。
 
-## 13.2 归并维护 / 变更重写 / 删除（Merge / Mutation / Delete）
+## 4.2 归并维护 / 变更重写 / 删除（Merge / Mutation / Delete）
 
-### 13.2.1 merge 是常态，不是补救措施
+### 4.2.1 merge 是常态，不是补救措施
 
 Merge 是 ClickHouse 后台持续进行的核心任务。它的作用包括：
 
@@ -60,7 +60,7 @@ Merge 是 ClickHouse 后台持续进行的核心任务。它的作用包括：
 
 如果没有 merge，ClickHouse 只会不断累积碎片化的小 part，查询性能和管理成本都会恶化。
 
-### 13.2.2 mutation 为什么昂贵
+### 4.2.2 mutation 为什么昂贵
 
 ClickHouse 支持 `ALTER ... UPDATE`、`ALTER ... DELETE` 等变更重写 (mutation)，但它们的代价比很多人想象的大得多。原因很直接：ClickHouse 不是为频繁原地更新设计的，它往往需要重写包含受影响行的整个 part 或大量列文件。
 
@@ -73,7 +73,7 @@ ClickHouse 支持 `ALTER ... UPDATE`、`ALTER ... DELETE` 等变更重写 (mutat
 
 因此，mutation 更适合偶发性、批量式修正，而不是把 ClickHouse 当成 OLTP 表去高频 `UPDATE`。
 
-### 13.2.3 DELETE 的两条路线
+### 4.2.3 DELETE 的两条路线
 
 ClickHouse 中删除常见有两条路线：
 
@@ -82,7 +82,7 @@ ClickHouse 中删除常见有两条路线：
 
 两者的分界不是“谁更新”，而是：业务是否能接受删除先以逻辑掩码生效，再由后台逐步清理。
 
-### 13.2.4 一个实例：修正埋点数据
+### 4.2.4 一个实例：修正埋点数据
 
 假设某一天的 `event_type` 被错误上报，需要把一部分值从 `click` 改成 `view`。若直接在原始大表上做大范围 `ALTER UPDATE`，系统可能要重写很多 part，影响正常分析查询。
 
@@ -92,9 +92,9 @@ ClickHouse 中删除常见有两条路线：
 2. 用版本化设计或 `ReplacingMergeTree` 在后续 merge 中折叠。
 3. 或把修正逻辑前移到下游汇总层，而不是频繁改原始明细。
 
-## 13.3 Replication / Distributed 写入边界
+## 4.3 Replication / Distributed 写入边界
 
-### 13.3.1 ReplicatedMergeTree 在解决什么问题
+### 4.3.1 ReplicatedMergeTree 在解决什么问题
 
 `ReplicatedMergeTree` 不是简单地“多一份数据副本”，它解决的是：
 
@@ -104,7 +104,7 @@ ClickHouse 中删除常见有两条路线：
 
 在这个模型里，副本之间并不是逐条日志重放事务，而是围绕 part、merge、mutation 和元数据顺序进行协同。
 
-### 13.3.2 Distributed 表的边界
+### 4.3.2 Distributed 表的边界
 
 `Distributed` 表更像一个分发与查询路由层。它本身不定义底层数据组织，而是把写入和查询转发到多个本地表或分片节点。
 
@@ -113,7 +113,7 @@ ClickHouse 中删除常见有两条路线：
 1. 本地 `MergeTree` 系列表定义真正的存储布局。
 2. `Distributed` 表定义跨节点的写入入口与查询扇出 (fan-out)。
 
-### 13.3.3 复制与 merge 的关系
+### 4.3.3 复制与 merge 的关系
 
 复制场景下，parts 越多、merge 越频繁、mutation 越重，元数据和副本压力就越大。因此很多看似只是“本地写入策略”的问题，一旦放到复制集群里就会被放大。
 
@@ -123,7 +123,7 @@ ClickHouse 中删除常见有两条路线：
 2. mutation 多，每个副本都要重复重写。
 3. merge backlog 累积，副本追赶变慢。
 
-## 13.4 常见误区
+## 4.4 常见误区
 
 1. “ClickHouse 插入很快，所以怎么插都行。”  
    错。它快的前提是批量写和可控的 part 生命周期。
