@@ -1,10 +1,14 @@
 import { withMermaid } from 'vitepress-plugin-mermaid'
 
+// 默认根路径 '/' 适配 Vercel / Cloudflare Pages 与自定义域名；
+// GitHub Pages 工作流通过环境变量 VITEPRESS_BASE=/modern-database-internals/ 自动注入子路径。
+const base = process.env.VITEPRESS_BASE || '/'
+
 export default withMermaid({
   lang: 'zh-CN',
   title: '现代数据库与分布式存储实现',
   description: '从单机内核、分布式共识到 OLAP 与向量多模架构的开源技术书籍',
-  base: '/modern-database-internals/',
+  base,
   cleanUrls: true,
   lastUpdated: true,
 
