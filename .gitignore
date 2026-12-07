@@ -1,0 +1,13 @@
+# macOS / OS metadata
+.DS_Store
+._*
+Thumbs.db
+
+# Obsidian workspace & local plugin state
+.obsidian/
+.trash/
+
+# Editor temporary files
+*.swp
+*.swo
+*~
