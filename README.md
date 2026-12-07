@@ -1,6 +1,7 @@
 # 现代数据库与分布式存储实现
 
-> **从单机内核、分布式共识到 OLAP 与向量多模架构**
+> **从单机内核、分布式共识到 OLAP 与向量多模架构**  
+> 在线阅读站点（GitHub Pages）：https://moyu114.github.io/modern-database-internals/
 >
 > 本书基于公开论文、官方文档与主流开源系统实现（MySQL InnoDB、PostgreSQL、RocksDB、ClickHouse、Apache Doris、StarRocks、Milvus、LanceDB、Qdrant、Apache HugeGraph、Apache Kafka、Lucene/Elasticsearch 等），系统拆解：**单机存储引擎内核 → 分布式事务与一致性 → 现代 OLAP 架构 → 向量与多模数据库实现 → 可靠性与性能调优 → 主流产品架构对比 → 外围数据管道与读模型**。
 

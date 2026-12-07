@@ -11,3 +11,8 @@ Thumbs.db
 *.swp
 *.swo
 *~
+
+# VitePress / Node
+node_modules/
+.vitepress/cache/
+.vitepress/dist/
