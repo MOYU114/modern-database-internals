@@ -1,6 +1,6 @@
-# 05 基数估计与代价模型：为什么优化器会选错计划
+# 07 基数估计、代价模型与自适应执行（AQE）
 
-> [返回模块总览](./README.md) · [上一篇](<./04-查询优化器内核：逻辑重写、RBO 与 Cascades CBO.md>) · [下一部分：现代 OLAP 与 ClickHouse](../04-OLAP现代架构与ClickHouse/01-OLTP与OLAP架构取舍.md)
+> [返回模块总览](./README.md) · [上一篇](./06-查询优化器内核：逻辑重写、RBO与Cascades-CBO.md) · [下一部分：现代 OLAP 与 ClickHouse](../04-OLAP现代架构与ClickHouse/01-OLTP与OLAP架构取舍.md)
 
 在数据库内核的三个优化支柱中——**搜索枚举算法（Search）**、**代价模型（Cost Model）** 与 **基数估计（Cardinality Estimation）**——工程界有一个经受过无数次线上事故检验的共识：**“优化器选错执行计划，90% 以上都死在基数估计。”**
 
@@ -12,7 +12,7 @@ Viktor Leis 等人在 VLDB 2015 经典论文 *How Good Are Query Optimizers, Rea
 
 ---
 
-## 5.1 代价模型解剖：为什么行数估错 100 倍会引发灾难
+## 7.1 代价模型解剖：为什么行数估错 100 倍会引发灾难
 
 在 Cascades 或 System R 搜索空间里，物理算子的总代价本质上是硬件资源消耗的加权和：
 
@@ -44,11 +44,11 @@ $$\text{Cost} = w_{\text{io}} \cdot N_{\text{pages}} + w_{\text{cpu}} \cdot N_{\
 
 ---
 
-## 5.2 数据库如何维护与计算统计信息
+## 7.2 数据库如何维护与计算统计信息
 
 由于编译 SQL 时不可能真正把几十亿行数据全扫一遍，数据库通过后台或手动执行的 `ANALYZE` 命令预先收集表级与列级元数据摘要（Catalog Statistics），核心由三大数据结构构成。
 
-### 5.2.1 等宽直方图（Equi-Width）vs 等深直方图（Equi-Depth）
+### 7.2.1 等宽直方图（Equi-Width）vs 等深直方图（Equi-Depth）
 
 直方图用于刻画非均匀列的数值分布。假设 `orders.amount` 有 **100,000 行** 订单，其中 80%（80,000 行）集中在小额区间 `[0, 100]`，其余 20% 稀疏分布在 `[100, 10000]`。现在把数据分成 4 个桶：
 
@@ -59,7 +59,7 @@ $$\text{Cost} = w_{\text{io}} \cdot N_{\text{pages}} + w_{\text{cpu}} \cdot N_{\
 
 **核心结论**：真实业务数据几乎都服从长尾或倾斜分布。**等深直方图（PostgreSQL、MySQL 8、StarRocks、Apache Doris 默认采用）** 自动把更多桶分辨率倾注在数据最密集的热点区间，显著压低了单个桶内的最大误差上界。
 
-### 5.2.2 MCV（高频值清单）与 HyperLogLog（低内存 NDV 估算）
+### 7.2.2 MCV（高频值清单）与 HyperLogLog（低内存 NDV 估算）
 
 仅靠等深直方图仍然难以应对极端点倾斜（例如 `status = 'COMPLETED'` 一项就占 82% 的行数，会霸占多个等深桶）。因此现代数据库（如 PostgreSQL `pg_stats`、Apache Doris）普遍将直方图与另外两项紧凑结构组合使用：
 
@@ -86,7 +86,7 @@ WHERE tablename = 'car_orders' AND attname IN ('brand', 'amount');
 | `most_common_vals / freqs` | Top-$K$ 高频值列表及其精确频率 | 优先命中热点等值过滤，规避直方图倾斜误差 |
 | `histogram_bounds` | 剔除 MCV 后的等深直方图分桶边界数组 | 区间范围谓词（`<`、`>`、`BETWEEN`）线性插值依据 |
 
-### 5.2.3 标准选择率与基数估算公式
+### 7.2.3 标准选择率与基数估算公式
 
 记表 $T$ 总行数为 $|T|$，谓词 $P$ 的选择率（Selectivity）为 $S(P) \in [0, 1]$，估算基数 $\text{Card} = |T| \cdot S(P)$。优化器默认采用一套经典概率公式：
 
@@ -102,11 +102,11 @@ WHERE tablename = 'car_orders' AND attname IN ('brand', 'amount');
 
 ---
 
-## 5.3 三大经典估算失效陷阱与完整事故走查
+## 7.3 三大经典估算失效陷阱与完整事故走查
 
 上述公式在数学上极其优雅，但现实世界的数据几乎每天都在公然违背它们背后的三个假设：**独立性假设、均匀性假设、以及统计信息实时性假设**。
 
-### 5.3.1 陷阱一：独立性假设灾难（100 倍低估事故完整走查）
+### 7.3.1 陷阱一：独立性假设灾难（100 倍低估事故完整走查）
 
 假设有一张 **1,000 万行** 的汽车销售订单表 `car_orders`，需要和 **5,000 万行** 的明细表 `order_items` 做关联分析：
 
@@ -154,12 +154,12 @@ Hash Join  (cost=8420.00..42150.00 rows=200000 width=32) (actual time=42.10..191
 
 对比两个计划的 `cost` 与 `actual time` 可以发现极具讽刺意味的现象：在优化器眼中，出错的 `Nested Loop` 代价只有 `1,820`（远低于 `Hash Join` 的 `42,150`），但真实耗时却是后者的 **165 倍**——不是代价公式算错了，而是 `rows=200` 这个源头错误把整个代价天平彻底推翻了。
 
-### 5.3.2 陷阱二：均匀性与值域包含假设失效
+### 7.3.2 陷阱二：均匀性与值域包含假设失效
 
 - **时间与状态的隐性相关**：电商订单表保存了 3 年历史数据，其中 `status = 'PENDING'`（待支付）占比 0.5%，而 `created_at >= NOW() - INTERVAL 1 DAY` 占比 0.1%。按均匀性假设，优化器以为“今天的待支付订单”只有 $0.5\% \times 0.1\% = 0.0005\%$；但实际上所有待支付订单**100% 集中在最近 24 小时**，真实行数比估算大上千倍！
 - **值域不相交（违背 Containment 假设）**：表 $A$ 存的是 2024 年归档订单，表 $B$ 存的是 2026 年新注册用户。两张表 `user_id` 的 NDV 都很高，公式 $\frac{|A| \cdot |B|}{\max(\text{NDV}_A, \text{NDV}_B)}$ 估出上百万行结果，实际交集几乎为 **0 行**，白白把本来应该放最前面做过滤的连接推到了连接树最顶层。
 
-### 5.3.3 陷阱三：过时统计信息与“刚导入大表未 ANALYZE”
+### 7.3.3 陷阱三：过时统计信息与“刚导入大表未 ANALYZE”
 
 在生产运维中，最常见也最容易预防的事故来自 **统计信息陈旧或缺失**：
 
@@ -170,11 +170,11 @@ Hash Join  (cost=8420.00..42150.00 rows=200000 width=32) (actual time=42.10..191
 
 ---
 
-## 5.4 现代数据库的四大补救与演进手段
+## 7.4 现代数据库的四大补救与演进手段
 
 既然静态单列统计信息在数学上存在天然盲区，过去十年间，学术界与开源数据库工业界发展出了四层层层递进的补救体系。
 
-### 5.4.1 多列联合统计信息（Extended / Multi-Column Statistics）
+### 7.4.1 多列联合统计信息（Extended / Multi-Column Statistics）
 
 针对 `brand` 与 `model` 这类明确存在业务关联的列，PostgreSQL（10+ 持续增强至 18）提供了显式的 **扩展多列统计信息**，允许 DBA 直接把列间相关性写进元数据目录：
 
@@ -192,7 +192,7 @@ ANALYZE car_orders;
 - `ndistinct`：记录 `(brand, model)` 组合去重数，修复 `GROUP BY brand, model` 的分组基数高估（避免高估导致过度分配聚合内存）。
 - `mcv`：记录高频多列值组合的真实联合频率，彻底根治组合条件倾斜（即使两列并非严格函数依赖，只要某组高频搭配显著偏离独立乘积也能精准捕捉）。
 
-### 5.4.2 运行时动态采样（Dynamic Sampling）
+### 7.4.2 运行时动态采样（Dynamic Sampling）
 
 当遇到刚导入尚未 `ANALYZE` 的新表、复杂表达式（如 `WHERE LOWER(email) LIKE '%@example.com'`）或未建联合统计的多列组合条件时，Oracle、StarRocks 与 Apache Doris 支持在 **查询编译期执行毫秒级动态采样**：随机抽取目标表的几十个数据页（如 32–128 个块或少量 Tablet 样本），直接把真实 `WHERE` 谓词跑在样本上测出经验选择率。虽然多花了 5–20 毫秒编译时间，却能把 100 倍的估算离谱误差压低到 2 倍以内，对耗时数秒的分析查询极其划算。
 
@@ -201,7 +201,7 @@ ANALYZE car_orders;
 - **对极低选择率点查存在零命中陷阱**：如果某个精确过滤在 10 亿行表里只命中 50 行（选择率 $5 \times 10^{-8}$），抽样 1 万行几乎必然命中 0 行。因此现代引擎不会把“样本命中 0 行”直接当成 0 行估算，而是平滑回退到单列直方图/NDV 估算或设置最小安全下界（如至少估算为总行数的 $1 / N_{\text{sample}}$）。
 - **跨表多跳 Join 难以直接采样**：仅靠对单表抽样无法低成本观测 5 表连接后的交集大小（样本各自独立抽取后几乎无法撞上相同的连接键），跨表偏差仍需依靠 AQE 接力兜底。
 
-### 5.4.3 自适应查询执行（AQE, Adaptive Query Execution）
+### 7.4.3 自适应查询执行（AQE, Adaptive Query Execution）
 
 如果说联合统计与动态采样仍在试图“把编译期猜得更准”，那么 **自适应查询执行（AQE，由 Apache Spark SQL 3.x 发扬光大，并逐步被 Trino、StarRocks 等现代 MPP 引擎吸收）** 则从根本上打破了“编译完就永不修改计划”的旧范式：
 
@@ -224,7 +224,7 @@ AQE 精准命中了分布式执行最痛的三大病灶：
 2. **动态合并过小分区（Coalesce Partitions）**：防止默认 `200` 或 `1000` 个 Shuffle 分区在过滤后变成上千个几 KB 的空任务，消除海量调度与小文件开销；
 3. **动态拆分倾斜分区（Skew Join Optimization）**：实时检测到某个 Shuffle 分区远大于中位数（例如 4 GB vs 平均 50 MB），自动将其劈成 20 个子任务并行处理，彻底消灭长尾卡顿。
 
-### 5.4.4 执行反馈闭环（Query Feedback）与工程调优核查清单
+### 7.4.4 执行反馈闭环（Query Feedback）与工程调优核查清单
 
 从早期 IBM DB2 的 **LEO（LEarning Optimizer）** 到现代 SQL Server 的 **Memory Grant & Cardinality Feedback**，再到近年来学术界探索的 **Learned Cardinality Estimation（学习型基数估计）**，数据库正在尝试把上一次查询执行中观测到的“估算行数 vs 真实行数”偏差自动回写缓存，用来校准后续同类查询。不过在生产内核中，深度神经网络估算仍面临数据更新漂移（Drift）与高尾延迟挑战，短期内依然是 **直方图 + HLL + 联合统计 + AQE** 的辅助补充。
 
@@ -268,4 +268,4 @@ GROUP BY i.part_category;
 
 ---
 
-> [返回模块总览](./README.md) · [上一篇](<./04-查询优化器内核：逻辑重写、RBO 与 Cascades CBO.md>) · [下一部分：现代 OLAP 与 ClickHouse](../04-OLAP现代架构与ClickHouse/01-OLTP与OLAP架构取舍.md)
+> [返回模块总览](./README.md) · [上一篇](./06-查询优化器内核：逻辑重写、RBO与Cascades-CBO.md) · [下一部分：现代 OLAP 与 ClickHouse](../04-OLAP现代架构与ClickHouse/01-OLTP与OLAP架构取舍.md)

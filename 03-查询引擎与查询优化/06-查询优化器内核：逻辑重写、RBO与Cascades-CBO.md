@@ -1,6 +1,6 @@
-# 04 查询优化器内核：逻辑重写、RBO 与 Cascades CBO
+# 06 查询优化器内核：逻辑重写、RBO 与 Cascades CBO
 
-> [返回模块总览](./README.md) · [上一篇](<./03-核心物理算子：Hash Join、聚合与分布式 Shuffle.md>) · [下一篇](./05-基数估计与代价模型：为什么优化器会选错计划.md)
+> [返回模块总览](./README.md) · [上一篇](./05-核心物理算子与通信：Hash-Join、聚合与Shuffle.md) · [下一篇](./07-基数估计、代价模型与自适应执行（AQE）.md)
 
 SQL 是一门声明式语言（Declarative Language）：用户只描述“想要什么结果”，而从不指定“先扫哪张表、先连哪两张表、用哈希连接还是归并连接、在集群哪个节点做 Shuffle”。将一条声明式 SQL 翻译成真正高效的物理执行计划，正是 **查询优化器（Query Optimizer）** 的职责。
 
@@ -8,7 +8,7 @@ SQL 是一门声明式语言（Declarative Language）：用户只描述“想�
 
 ---
 
-## 4.1 为什么查询优化器是数据库最难写的模块
+## 6.1 为什么查询优化器是数据库最难写的模块
 
 查询优化之所以极其困难，核心在于 **NP-Hard 的组合搜索空间爆炸**。
 
@@ -35,11 +35,11 @@ SQL 是一门声明式语言（Declarative Language）：用户只描述“想�
 
 ---
 
-## 4.2 RBO（基于规则的逻辑重写）核心 SQL 改写走查
+## 6.2 RBO（基于规则的逻辑重写）核心 SQL 改写走查
 
 RBO 并不依赖表行数统计信息，它遵循确定性的关系代数恒等式。下面用 4 个真实 SQL 改写案例，走查最核心且最容易踩坑的逻辑重写规则。
 
-### 4.2.1 谓词下推（Predicate Pushdown）与 `LEFT JOIN` 下推禁区
+### 6.2.1 谓词下推（Predicate Pushdown）与 `LEFT JOIN` 下推禁区
 
 核心思想：把过滤条件尽可能推向叶子节点的 `Scan` 算子，让无效行在进入昂贵的 `Join`、`Agg` 或 `Shuffle` 之前就被消灭，同时顺便激活底层的索引与列存 ZoneMap 裁剪。
 
@@ -80,7 +80,7 @@ WHERE p.status = 'SUCCESS';
 | `ON` 子句 | 仅涉及非保留侧 `R` | **可以** | 安全下推至 `R`（过滤掉不匹配的右行不影响左表保留） |
 | `ON` 子句 | 仅涉及保留侧 `L` | **严禁下推** | 必须留在 `Join` 匹配条件中，否则会错误丢失左表行 |
 
-### 4.2.2 列裁剪（Projection Pruning）
+### 6.2.2 列裁剪（Projection Pruning）
 
 现代数据仓库的宽表动辄包含 200～500 列，而单条查询通常只引用其中 3～5 列：
 
@@ -93,7 +93,7 @@ GROUP BY u.city;
 
 优化器自顶向下追踪每个算子真正消费的列集合：最终输出仅需 `u.city` 与 `o.amount`，连接键需 `o.user_id` 与 `u.id`，过滤需 `o.dt`。列裁剪会把内层 `SELECT *` 改写为仅投影 `(user_id, amount, dt)` 三列。在 Parquet / ORC / Doris / StarRocks 等列存引擎上，这一条规则即可直接省去 **95% 以上** 的磁盘读取与解压开销。
 
-### 4.2.3 等值谓词传递（Predicate Equivalence / Transitivity）与常量折叠
+### 6.2.3 等值谓词传递（Predicate Equivalence / Transitivity）与常量折叠
 
 ```sql
 -- 改写前：只在 a 表写了等值过滤，b 表缺少过滤条件
@@ -111,7 +111,7 @@ WHERE a.id = 10024 AND b.order_id = 10024;
 
 优化器先通过 **常量折叠（Constant Folding）** 把 `10000 + 24` 归约为 `10024`，再维护一张 **等值类集合（Equivalence Class）** `{a.id, b.order_id, 10024}`，自动推导出隐含条件 `b.order_id = 10024`。结果不仅 `orders` 能走主键点查，原本要全表扫描的巨型 `order_items` 表也能立刻命中 `order_id` 索引或分桶裁剪！
 
-### 4.2.4 相关子查询去关联（Subquery Unnesting / Decorrelation）
+### 6.2.4 相关子查询去关联（Subquery Unnesting / Decorrelation）
 
 相关子查询（Correlated Subquery）在字面语义上要求“外层每扫描一行，就带入参数重跑一次内层子查询”，若直接按嵌套循环执行，面对百万级外表就是 $O(|U| \cdot |O|)$ 的灾难：
 
@@ -167,11 +167,11 @@ WHERE o.amount > t.avg_amt;
 
 ---
 
-## 4.3 CBO 搜索框架演进：System R（自底向上）vs Cascades（自顶向下）
+## 6.3 CBO 搜索框架演进：System R（自底向上）vs Cascades（自顶向下）
 
 经过 RBO 规范化后，真正决定复杂 SQL 性能上限的是 **CBO 搜索架构**。数据库史上最具统治力的两条架构路线分别是 **System R 自底向上动态规划** 与 **Volcano / Cascades 自顶向下框架**。
 
-### 4.3.1 System R 自底向上动态规划（PostgreSQL 继承路线）
+### 6.3.1 System R 自底向上动态规划（PostgreSQL 继承路线）
 
 1979 年 IBM System R 论文奠定了现代 CBO 的基石，PostgreSQL 至今沿用并持续演化这一经典范式。它的核心是按参与连接的表集合规模自底向上填动态规划表（DP Table）：
 
@@ -195,7 +195,7 @@ WHERE o.amount > t.avg_amt;
 
 **System R 路线的工程局限**：它将“连接顺序枚举”硬编码在主循环里，导致其他代数变换（如把聚合下推到连接之下、自动物化视图改写、分布式多阶段 Exchange 选型）难以统一纳入同一套代价搜索中，往往只能退而求其次写成外部独立阶段，极易错失全局最优解。
 
-### 4.3.2 Cascades 框架深度拆解（自顶向下搜索内核）
+### 6.3.2 Cascades 框架深度拆解（自顶向下搜索内核）
 
 为了解决扩展性难题，Goetz Graefe 在 Volcano（1993）基础上提出了 **Cascades 框架（1995）**。它将所有逻辑变换、物理实现与物理属性约束统一抽象为**规则驱动 + 共享记忆表 + 自顶向下按需搜索**，成为 SQL Server、Apache Calcite、CockroachDB、StarRocks 与 Apache Doris Nereids 的共同内核。
 
@@ -209,7 +209,7 @@ WHERE o.amount > t.avg_amt;
    - **Implementation Rule（物理实现规则，Logical $\to$ Physical）**：将逻辑算子映射为可执行物理算子，例如 `LogicalJoin` $\to$ `HashJoin` / `SortMergeJoin` / `NestedLoopJoin`。
 5. **Enforcer（物理属性强加器）**：父节点向子 `Group` 索要计划时会附带 **物理属性需求（Required Properties）**，最典型的是 **排序属性**（如 `Sort(k ASC)`）与分布式 MPP 下的 **分布属性**（如 `HashDist(k)`、`Replicated`、`Gather`）。如果子 `Group` 中某物理计划的输出属性（Delivered Properties）天然不满足要求，Cascades 会自动插入一个 **Enforcer 算子**（`Sort` 满足有序性、`Exchange` 满足分布要求），再把 `cost(天然满足计划)` 与 `cost(最廉价无序计划 + Enforcer)` 放到同一把尺子上精确比价！
 
-### 4.3.3 手把手走查：3 表连接（$A \bowtie B \bowtie C$）的 Memo 压缩与分支定界
+### 6.3.3 手把手走查：3 表连接（$A \bowtie B \bowtie C$）的 Memo 压缩与分支定界
 
 假设初始逻辑计划是左深树 `(A ⋈ B) ⋈ C`，首先将其载入初始 Memo（此时仅有 `G0`、`G1`、`G2`、`G3`、`G6` 五个组）。随着 Cascades 应用连接交换律与结合律（Transformation Rules）探索等价逻辑计划，Memo 演进为如下紧凑表格：
 
@@ -250,7 +250,7 @@ flowchart TD
 
 此外，每个 `Group` 按 `(RequiredProperty) -> BestPlan` 缓存最优胜者（**Winner Cache**）。当其他分支再次需要 `(G3, HashDist(id))` 时，直接 $O(1)$ 查表复用，绝不重复优化同一个子问题。
 
-### 4.3.4 Cascades 落地 MPP 的两大核心机制：分布属性推导与规则防死循环
+### 6.3.4 Cascades 落地 MPP 的两大核心机制：分布属性推导与规则防死循环
 
 在 StarRocks、Apache Doris Nereids 与 Greenplum Orca 等分布式数据库将 Cascades 投入生产时，有两项底层工程机制至关重要：
 
@@ -281,9 +281,44 @@ flowchart TD
 | **代数扩展性** | 新增复杂改写（如 Agg 下推、物化视图匹配）难以融入主 DP 循环 | 所有变换与物理实现皆为独立 Rule，高度模块化且易于演进 |
 | **编译延迟与内存** | 小中规模连接下极快、内存极省 | Memo 与规则匹配开销略高，超多表（$>12$ 表）常需配合 DPhyp 或超时熔断 |
 
+### 6.3.5 复杂连接图枚举进阶：DPhyp 算法直觉
+
+无论是经典的 System R 自底向上动态规划，还是纯依靠交换律与结合律（Commutativity / Associativity）展开搜索空间的 Cascades，在面对**10 张表以上的复杂多表连接**或**包含外连接、非等值谓词的真实分析 SQL**时，都会暴露出两类棘手瓶颈：
+
+1. **传统 DPsize / DPsub 的无效子集浪费**：早期支持 Bushy Tree 的自底向上算法（如按集合大小递增配对的 **DPsize**，或按位掩码枚举子集的 **DPsub**），在面对真实业务中高度稀疏的连接图（例如链状查询或星型/雪花模型）时，会生成大量内部并不连通、或彼此之间没有连接边的非法子集对 $(S_1, S_2)$，必须反复做连通性与交叉判定，白白耗费 $O(3^N)$ 级别的枚举开销。
+2. **普通查询图无法表达外连接与多表超边约束**：在纯粹的内等值连接中，每个谓词只连接 2 张表（普通图的一条二元边），任意满足连通性的重排都是合法的。但真实 SQL 中充斥着 **`LEFT / FULL OUTER JOIN`、`SEMI / ANTI JOIN` 以及跨三表的复杂非等值条件**（如 `R.a + S.b < T.c`）。外连接不满足随意交换律与结合律——某个连接谓词往往要求左侧必须已经完整囊括表集 $u$、右侧必须完整囊括表集 $v$ 才能合法求值。在图论上，这种“边连接的是两个**表集合**而非单张表”的结构，正是 **超图（Hypergraph）**，其连接边被称为 **超边（Hyperedge）** $(u, v)$。
+
+为了一举攻克“稀疏图零浪费枚举”与“外连接/超边严格保序”两大难题，Guido Moerkotte 与 Thomas Neumann 在 SIGMOD 2008 提出了划时代的 **DPhyp（Dynamic Programming over Hypergraphs）** 算法，现已成为 **HyPer、Umbra、DuckDB、MySQL 8.x Hypergraph Optimizer 与 Apache Doris Nereids** 处理多表 Join Reorder 的核心引擎。
+
+DPhyp 的核心直觉极为优雅：它不再盲目枚举所有集合再筛除非法项，而是**直接沿着超图的合法连接边，不重不漏地递归生长所有合法的连通子图互补对（CCP, Connected Subgraph Complement Pair）`(S1, S2)`**：
+
+```mermaid
+flowchart TD
+    Init["将 N 张表编号为 v0..v(N-1)，按降序选取种子节点 vi"] --> B["构造排除集 B_i = (v0..vi)，保证仅向大编号扩展"]
+    B --> S1["EmitCsg: 沿超边递归扩展连通子图 S1 (避开 B_i)"]
+    S1 --> N["收集与 S1 相连且合法的外部超边邻域 N(S1)"]
+    N --> S2["EmitCmp: 沿邻域超边递归扩展互补连通子图 S2 (避开 S1 与 B_i)"]
+    S2 --> DP["EmitCsgCmp(S1, S2): 查表组合最优子树并更新 DP(S1 ∪ S2)"]
+```
+
+这一过程靠三条精巧不变量保证了“全覆盖、零重复、零非法”：
+
+1. **全量覆盖合法 Bushy Tree 空间**：`S1` 与 `S2` 都可以是任意规模的连通表子集（而不仅限于单张基表），因此天然涵盖完整的稠密树（Bushy Tree）搜索空间，不会像左深树枚举那样错过 `((A ⋈ B) ⋈ (C ⋈ D))` 等高并发最优计划。
+2. **靠节点编号与排除集 $B_i$ 彻底去重**：算法从编号最大的节点 $v_{N-1}$ 倒序遍历至 $v_0$ 作为种子。以 $v_i$ 为最小编号节点构造 `S1` 时，严格禁止引入任何编号小于 $v_i$ 的节点（即排除集 $B_i = \{v_0, \dots, v_i\}$）。由于任意连通子图都存在唯一的“最小编号节点”，这一规则从数学上保证**每个连通子图 `S1` 及其合法配对 `(S1, S2)` 恰好只被生成一次**，连哈希去重表的开销都省掉了。
+3. **超边端点约束天然守护外连接语义**：在构建超图阶段，优化器先依据外连接/半连接的重排冲突规则（Conflict Rules）算出每条谓词的**总依赖表集（TES, Total Eligibility Set）**并编码为超边 $(u, v)$。扩展 `S2` 时，一条超边仅在其左端点 $u \subseteq S_1$ 且右端点 $v \subseteq S_2$（以及不跨越排除集）时才会被激活——因此 DPhyp 既**绝不会浪费时间生成无谓的笛卡尔积**，也**绝不会生成违反外连接语义的非法连接树**。
+
+| 连接枚举算法 | 枚举空间形态 | 非连通/无效子集开销 | 外连接与多表超边支持 | 链状图（$N$ 表）生成的有效对数 |
+| --- | --- | --- | --- | --- |
+| **System R 经典左深 DP** | 仅左深树（Left-Deep） | 中（需过滤无边连接） | 需大量手工特判规则 | $O(N \cdot 2^N)$ 级状态 |
+| **DPsize / DPsub** | 全量 Bushy Tree | 高（稀疏图上枚举 $O(3^N)$ 对并大量丢弃） | 仅原生支持二元内连接图 | 实际扫描 $O(3^N)$ 对 |
+| **纯 Cascades 规则枚举** | 全量 Bushy Tree | 中高（交换/结合律易产生大量重复派生与查重） | 需编写完备且易错的复杂外连接转换规则集 | 随 $N > 10$ 规则匹配急剧膨胀 |
+| **DPhyp（超图动态规划）** | **全量合法 Bushy Tree** | **近乎为零**（只沿合法超边生长连通对） | **原生统一支持**（超边精准编码冲突规则） | **精确 $\frac{N^3 - N}{6} = O(N^3)$ 对**（20 表链状图毫秒级求解） |
+
+正因为 DPhyp 在稀疏连接图与星型/链状查询上的复杂度从指数级骤降至多项式级（例如 20 张表的链状查询仅需评估 $\frac{20^3 - 20}{6} = 1{,}330$ 个有效连接对），现代高性能优化器（如 Apache Doris Nereids）常将其无缝嵌入 Cascades 的 Join Reorder 阶段：小中规模灵活运用 Cascades 规则融合聚合下推与物化视图改写，遇到超多表复杂连接图时则直接交由 DPhyp 毫秒级产出最优 Bushy Tree，再交回 Cascades 完成物理算子与 MPP 分布属性（Enforcer）推导。
+
 ---
 
-## 4.4 RBO 与 Cascades CBO 在主流开源系统中的工程落点
+## 6.4 RBO 与 Cascades CBO 在主流开源系统中的工程落点
 
 真实开源数据库并不会死板照搬论文，而是根据目标负载（OLTP vs MPP OLAP vs 嵌入式分析）做了大量务实的架构裁剪与融合：
 
@@ -311,4 +346,4 @@ flowchart TD
 
 ---
 
-> [返回模块总览](./README.md) · [上一篇](<./03-核心物理算子：Hash Join、聚合与分布式 Shuffle.md>) · [下一篇](./05-基数估计与代价模型：为什么优化器会选错计划.md)
+> [返回模块总览](./README.md) · [上一篇](./05-核心物理算子与通信：Hash-Join、聚合与Shuffle.md) · [下一篇](./07-基数估计、代价模型与自适应执行（AQE）.md)

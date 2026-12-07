@@ -22,11 +22,13 @@
 
 ### 第三部分：查询引擎与查询优化（Execution & CBO）
 - [模块总览：一条 SQL 的优化与执行全周期](./03-查询引擎与查询优化/README.md)
-- [01-查询执行模型：火山、向量化与延迟物化](./03-查询引擎与查询优化/01-查询执行模型：火山、向量化与延迟物化.md) — Volcano、列式 DataChunk、SIMD 过滤与 Late Materialization
-- [02-查询编译（JIT）与多核并行调度（Morsel-Driven）](./03-查询引擎与查询优化/02-查询编译（JIT）与多核并行调度（Morsel-Driven）.md) — HyPer Produce/Consume、LLVM JIT 与 Morsel-Driven 推式调度
-- [03-核心物理算子：Hash Join、聚合与分布式 Shuffle](./03-查询引擎与查询优化/03-核心物理算子：Hash Join、聚合与分布式 Shuffle.md) — Radix/非分区 Hash Join、Runtime Filter、Spill 与分布式 Exchange
-- [04-查询优化器内核：逻辑重写、RBO 与 Cascades CBO](./03-查询引擎与查询优化/04-查询优化器内核：逻辑重写、RBO 与 Cascades CBO.md) — 谓词下推、子查询去关联、System R 与 Cascades Memo 搜索
-- [05-基数估计与代价模型：为什么优化器会选错计划](./03-查询引擎与查询优化/05-基数估计与代价模型：为什么优化器会选错计划.md) — 等深直方图、MCV/HLL、独立性假设陷阱与自适应执行 AQE
+- [01-列式文件格式、编码与内存标准（Parquet、ORC 与 Arrow）](./03-查询引擎与查询优化/01-列式文件格式、编码与内存标准（Parquet、ORC与Arrow）.md) — PAX、轻量编码与压缩态求值、Dremel 嵌套层级与 Arrow 零拷贝
+- [02-查询执行模型、物化、推拉架构与并行基础](./03-查询引擎与查询优化/02-查询执行模型、物化、推拉架构与并行基础.md) — 火山/全量物化/向量化、Pull vs Push、延迟物化与共享扫描
+- [03-单核硬件加速：SIMD 向量化与查询编译（LLVM JIT）](./03-查询引擎与查询优化/03-单核硬件加速：SIMD向量化与查询编译（LLVM-JIT）.md) — AVX2/AVX-512 垂直水平 SIMD、无分支周期算账与 HyPer/LLVM JIT
+- [04-多核并行调度与资源协调（Morsel-Driven 与 NUMA）](./03-查询引擎与查询优化/04-多核并行调度与资源协调（Morsel-Driven与NUMA）.md) — Pipeline Breaker、Morsel 动态窃取、NUMA 亲和与弹性并发度
+- [05-核心物理算子与通信：Hash Join、聚合与 Shuffle](./03-查询引擎与查询优化/05-核心物理算子与通信：Hash-Join、聚合与Shuffle.md) — Radix/非分区 Hash Join、Runtime Filter、Spill、Arrow Flight 与 WCOJ
+- [06-查询优化器内核：逻辑重写、RBO 与 Cascades CBO](./03-查询引擎与查询优化/06-查询优化器内核：逻辑重写、RBO与Cascades-CBO.md) — 谓词下推、子查询去关联、System R、Cascades Memo 与 DPhyp
+- [07-基数估计、代价模型与自适应执行（AQE）](./03-查询引擎与查询优化/07-基数估计、代价模型与自适应执行（AQE）.md) — 等深直方图、MCV/HLL、独立性假设陷阱与自适应执行 AQE
 
 ### 第四部分：现代 OLAP 架构与 ClickHouse 深度解析
 - [01-OLTP 与 OLAP 架构取舍](./04-OLAP现代架构与ClickHouse/01-OLTP与OLAP架构取舍.md)

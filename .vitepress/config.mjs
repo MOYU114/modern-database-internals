@@ -63,11 +63,13 @@ export default withMermaid({
         collapsed: false,
         items: [
           { text: '模块总览：SQL 全生命周期', link: '/03-查询引擎与查询优化/README' },
-          { text: '01 执行模型：火山、向量化与延迟物化', link: '/03-查询引擎与查询优化/01-查询执行模型：火山、向量化与延迟物化' },
-          { text: '02 查询编译（JIT）与 Morsel-Driven 调度', link: '/03-查询引擎与查询优化/02-查询编译（JIT）与多核并行调度（Morsel-Driven）' },
-          { text: '03 核心算子：Hash Join、聚合与 Shuffle', link: '/03-查询引擎与查询优化/03-核心物理算子：Hash Join、聚合与分布式 Shuffle' },
-          { text: '04 优化器内核：RBO 与 Cascades CBO', link: '/03-查询引擎与查询优化/04-查询优化器内核：逻辑重写、RBO 与 Cascades CBO' },
-          { text: '05 基数估计与代价模型（Cost Model）', link: '/03-查询引擎与查询优化/05-基数估计与代价模型：为什么优化器会选错计划' }
+          { text: '01 列式格式、编码与 Arrow 内存标准', link: '/03-查询引擎与查询优化/01-列式文件格式、编码与内存标准（Parquet、ORC与Arrow）' },
+          { text: '02 执行模型、物化、推拉与并行基础', link: '/03-查询引擎与查询优化/02-查询执行模型、物化、推拉架构与并行基础' },
+          { text: '03 单核加速：SIMD 与查询编译（JIT）', link: '/03-查询引擎与查询优化/03-单核硬件加速：SIMD向量化与查询编译（LLVM-JIT）' },
+          { text: '04 多核调度：Morsel-Driven 与 NUMA', link: '/03-查询引擎与查询优化/04-多核并行调度与资源协调（Morsel-Driven与NUMA）' },
+          { text: '05 核心算子：Hash Join、聚合与 Shuffle', link: '/03-查询引擎与查询优化/05-核心物理算子与通信：Hash-Join、聚合与Shuffle' },
+          { text: '06 优化器内核：RBO 与 Cascades CBO', link: '/03-查询引擎与查询优化/06-查询优化器内核：逻辑重写、RBO与Cascades-CBO' },
+          { text: '07 基数估计、代价模型与 AQE', link: '/03-查询引擎与查询优化/07-基数估计、代价模型与自适应执行（AQE）' }
         ]
       },
       {

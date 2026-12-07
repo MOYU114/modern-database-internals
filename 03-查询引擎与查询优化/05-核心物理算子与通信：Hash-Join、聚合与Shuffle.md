@@ -1,6 +1,6 @@
-# 03 核心物理算子：Hash Join、聚合与分布式 Shuffle
+# 05 核心物理算子与通信：Hash Join、聚合与 Shuffle
 
-> [返回模块总览](./README.md) · [上一篇](./02-查询编译（JIT）与多核并行调度（Morsel-Driven）.md) · [下一篇](<./04-查询优化器内核：逻辑重写、RBO 与 Cascades CBO.md>)
+> [返回模块总览](./README.md) · [上一篇](./04-多核并行调度与资源协调（Morsel-Driven与NUMA）.md) · [下一篇](./06-查询优化器内核：逻辑重写、RBO与Cascades-CBO.md)
 
 如果说火山模型、向量化与 Morsel-Driven 并行调度决定了数据在算子之间的“流动方式”，那么 **Hash Join（哈希连接）**、**Hash Aggregation（哈希聚合）** 与 **Distributed Exchange（分布式 Shuffle）** 就是现代分析型数据库中真正吃掉 80% 以上 CPU 周期、内存带宽与网络带宽的核心物理算子。
 
@@ -8,7 +8,7 @@
 
 ---
 
-## 3.1 Hash Join 内核深度拆解
+## 5.1 Hash Join 内核深度拆解
 
 在分析型查询中，等值连接（Equi-Join）几乎总是首选 Hash Join。它的经典执行分为两个阶段：
 
@@ -17,7 +17,7 @@
 
 理论时间复杂度看似只是线性的 $O(|R| + |S|)$，但在现代多核 CPU 上，决定 Hash Join 真实吞吐的往往不是指令数，而是 **Build 端哈希表与 CPU 缓存层级（L1/L2/L3 Cache & TLB）的尺寸关系**。
 
-### 3.1.1 为什么 500 MB 哈希表会拖垮随机 Probe
+### 5.1.1 为什么 500 MB 哈希表会拖垮随机 Probe
 
 假设 Build 端有 1,000 万行，每行在哈希表与 Payload 区共占用约 50 字节，整个哈希表体积达到 **500 MB**。对照典型现代服务器 CPU 的硬件边界：
 
@@ -35,7 +35,7 @@
 
 围绕如何破解这一瓶颈，学术界与工业界演化出两大流派：**基数分区哈希连接（Radix Partitioned Hash Join）** 与 **非分区共享哈希表（No-Partitioning Hash Join）**。
 
-### 3.1.2 基数分区（Radix Partitioning）vs 非分区共享哈希表
+### 5.1.2 基数分区（Radix Partitioning）vs 非分区共享哈希表
 
 **1. 基数分区哈希连接（Radix Partitioned Hash Join）**
 
@@ -114,7 +114,7 @@ void probe_batch(const uint64_t* keys, const uint64_t* hashes, size_t count,
 
 > **工程融合趋势**：现代系统并非绝对二选一。DuckDB 与 StarRocks 在 Build 端能完全放入内存时默认走非分区（或单层分区）路径；一旦 Build 端超出内存预算需要落盘（Spill-to-Disk），则立刻按高比特位切分为外部基数分区，逐分区在内存内完成 Grace Hash Join。
 
-### 3.1.3 哈希表底层设计：线性探测、拉链法与 16-bit Salt 预过滤
+### 5.1.3 哈希表底层设计：线性探测、拉链法与 16-bit Salt 预过滤
 
 在哈希表数据结构选型上，单行 64 字节的 **Cache Line** 利用率决定了每次 Probe 的真实成本：
 
@@ -144,7 +144,7 @@ Probe 阶段扫描槽位时，CPU 先用一条位运算指令比对高 16 位 Sa
 
 ---
 
-## 3.2 Runtime Filter / Bloom Filter 动态下推
+## 5.2 Runtime Filter / Bloom Filter 动态下推
 
 静态优化器只能在编译期把显式写在 `WHERE` 中的过滤条件下推到单表扫描算子。但在星型模型（Star Schema）分析查询中，最致命的过滤条件往往写在**维表**上：
 
@@ -201,11 +201,11 @@ sequenceDiagram
 
 ---
 
-## 3.3 Hash Aggregation 与内存溢写（Spill-to-Disk）
+## 5.3 Hash Aggregation 与内存溢写（Spill-to-Disk）
 
 `GROUP BY` 聚合与 Hash Join 同属内存密集型重算子，但面临一个独特挑战：**输出基数（NDV）跨度极大**——既可能是 `GROUP BY gender`（仅 2 组），也可能是 `GROUP BY user_id, session_id`（数亿组，远超单机可用内存）。
 
-### 3.3.1 两阶段分布式聚合与自适应直通
+### 5.3.1 两阶段分布式聚合与自适应直通
 
 分布式数据库执行 `SELECT k, SUM(v) FROM t GROUP BY k` 时，标准路径是 **两阶段聚合（Two-Phase Aggregation）**：
 
@@ -214,7 +214,7 @@ sequenceDiagram
 
 **高基数反优化陷阱**：如果 `k` 几乎行行唯一（如 `GROUP BY order_uuid`），本地预聚合几乎无法压缩行数，反而白白耗费内存构建巨大哈希表并引发大量 Cache Miss。因此 StarRocks、Apache Doris 等引擎引入了 **自适应流式预聚合（Streaming Pre-Aggregation）**：周期性采样本地聚合压缩率，一旦发现输入行数与分组数之比低于阈值（如 `< 1.5`），立刻停止向本地哈希表插入新 Key，改为把后续数据块直接直通（Pass-Through）发送到 Shuffle 阶段。
 
-### 3.3.2 高基数利器：Two-Level Hash Table
+### 5.3.2 高基数利器：Two-Level Hash Table
 
 ClickHouse 与 DuckDB 在单机高基数聚合时广泛采用 **两级哈希表（Two-Level Hash Table）**：
 
@@ -233,7 +233,7 @@ ClickHouse 与 DuckDB 在单机高基数聚合时广泛采用 **两级哈希表�
 2. **无锁并行合并**：在多线程汇总阶段，线程 0 负责合并所有工作线程的 Bucket 0，线程 1 负责 Bucket 1……256 个桶天然无冲突，彻底消除全局大锁。
 3. **平滑对接落盘溢写**：256 个子桶天然就是现成的磁盘分区边界，无需在内存告急时重新做昂贵的重哈希切分。
 
-### 3.3.3 内存溢写（Graceful Spill-to-Disk）
+### 5.3.3 内存溢写（Graceful Spill-to-Disk）
 
 如果一条巨型查询的聚合状态或 Hash Join Build 表即将触碰 `query_mem_limit`，早期内存型引擎只能直接报错中止查询（OOM Kill）。现代 DuckDB、StarRocks、Apache Doris 与 ClickHouse 均实现了 **外存分区溢写（Spill-to-Disk）** 机制，以极低的吞吐折损换取“永不轻易 OOM”的稳定性：
 
@@ -258,7 +258,9 @@ flowchart LR
 
 ---
 
-## 3.4 分布式 Exchange 与通信模式对比
+## 5.4 分布式 Exchange 与通信模式对比
+
+### 5.4.1 分布式 Join 通信拓扑与传输层瘦身
 
 在分布式 MPP 集群中，算子之间的跨节点数据重分布统一由 **Exchange 算子**（Sender + Receiver）承接。不同的分布策略对网络带宽的消耗可能相差两个数量级。
 
@@ -278,6 +280,99 @@ flowchart LR
 - **异步流水线重叠（Pipeline Overlap）**：在传统的同步阻塞 Exchange 模型中，工作线程往往一边等待网络 `recv()` 一边空占 CPU 核。现代基于 Pipeline Engine（如 StarRocks / Apache Doris PipelineX）的 Exchange 将网络收发拆解为非阻塞的异步回调队列——只要某条通道的接收缓冲为空，调度器立即把该线程切换去执行其他就绪算子（如扫描本地另一个 Tablet 或计算其他分区的哈希表），使网络 I/O 等待时间与本地 CPU 计算完全重叠。
 - **Shuffle 数据倾斜应对**：在 Hash Shuffle Join 中，如果某个高频脏值（例如 `user_id = NULL` 或默认匿名账号 `0`）占据 40% 流量，单纯按 `hash(user_id)` 分发会让 1 台节点忙死、其余 15 台空等（长尾 Straggler 效应）。生产引擎常见的破解策略包括：对 `INNER JOIN` 提前在 Scan 层过滤 `IS NOT NULL` 键；以及在运行期识别出热点 Key 后，将该 Key 的左表数据加随机盐（Salting）打散到多个节点，同时仅把右表对应热点 Key 的少量行复制（Replicate）到这几个节点，在零 OOM 前提下恢复全集群负载均衡。
 
+### 5.4.2 客户端与节点间 Wire Protocol 瓶颈：行式协议 vs Apache Arrow Flight
+
+即便集群内部的 Scan、Join 与 Shuffle 全部打磨到亚秒级，在真实分析与数据科学场景（如 BI 看板拉取明细、Python Pandas / Polars 抽取百万级特征表、跨引擎联邦查询）中，系统仍经常卡在最后一公里——**数据序列化与传输线协议（Wire Protocol）**。
+
+Raasveldt 与 Mühleisen 在 VLDB 2017 经典论文 *Don't Hold My Data Hostage* 中对主流数据库导出大规模结果集进行了剖析，揭示了一个反直觉的事实：**在使用传统行式协议（PostgreSQL Wire Protocol、MySQL Protocol 或经典 JDBC/ODBC 驱动）导出百万级以上结果集时，客户端与服务端往往把 70% 以上的 CPU 周期浪费在协议序列化、格式转换与内存拷贝上，物理网卡带宽连 10% 都没跑满，吞吐却被锁死在 20–100 MB/s**。
+
+传统行式 Wire Protocol 的四大性能黑洞包括：
+
+1. **列转行与逐字段打包开销**：现代 OLAP 引擎内部全链路采用紧凑列式向量（Column Batch），但在通过 PostgreSQL/MySQL 协议发送结果前，服务端必须把列块重新拆散成单行元组，为每一行、每一列写入长度前缀、空值标记与字节序转换，甚至在文本模式下对每个整数/浮点数调用 `snprintf` / `strtod` 格式化。
+2. **驱动层二次拷贝与对象分配**：客户端 JDBC / ODBC / DB-API 驱动按行循环调用 `next()`，每行解析字段后在 JVM 堆或 Python 对象堆上创建海量短生命周期小对象，频繁触发 GC 或缓存颠簸；最终若下游是 Pandas / NumPy / PyTorch，还得再把行对象重新“行转列”塞回连续数组，平白多出两次完整布局转置。
+3. **单 Coordinator 汇聚瓶颈**：传统协议假设“单个连接、单条 TCP 流”从协调节点顺序拉取结果。即便后端有 32 个计算节点并行产出了 10 GB 结果集，所有数据也必须先挤进 1 台 Coordinator 节点汇总串行外发，彻底丧失分布式并行导出能力。
+4. **小包与同步往返延迟**：基于游标分批 `FETCH` 的行式协议在广域网或跨可用区环境下受限于 RTT 往返与逐包确认，链路利用率极低。
+
+为彻底打破这一僵局，现代分析生态转向以 **Apache Arrow Flight**（基于 gRPC / HTTP2）及配套客户端标准 **ADBC（Arrow Database Connectivity）** 取代传统行式线协议（关于 Arrow 内存列式布局与零拷贝规范的底层细节，参见[《01 列式文件格式、编码与内存标准（Parquet、ORC 与 Arrow）》](./01-列式文件格式、编码与内存标准（Parquet、ORC与Arrow）.md)）：
+
+```mermaid
+flowchart LR
+    C["客户端 (Python / Spark / BI)"] -->|"1. GetFlightInfo(SQL)"| Coord["Coordinator 协调节点"]
+    Coord -->|"2. 返回并行 Endpoints 与 Tickets"| C
+    C -->|"3. DoGet(Ticket-1) 并行拉流"| W1["Worker 1 (Arrow IPC Batch)"]
+    C -->|"3. DoGet(Ticket-2) 并行拉流"| W2["Worker 2 (Arrow IPC Batch)"]
+    C -->|"3. DoGet(Ticket-3) 并行拉流"| W3["Worker 3 (Arrow IPC Batch)"]
+```
+
+Apache Arrow Flight 通过三项架构变革将大结果集传输与节点间交换吞吐提升 **10～50 倍**（单机可达数 GB/s，多机并行轻松打满 10–100 Gbps 网卡）：
+
+- **零序列化列式 IPC 直传**：Arrow Flight 直接把服务端内存中符合 Arrow 标准对齐的 `RecordBatch` 缓冲（Validity Bitmap + Offsets + Values 连续字节块）封装为 gRPC 帧流式发送，**彻底省去“列转行 → 逐字段编码 → 行转列”的双重转置**，接收端几乎零拷贝即可直接映射为 Arrow Table、DuckDB 向量或 Polars DataFrame。
+- **元数据与数据面分离（并行多端点拉取）**：客户端先向 Coordinator 发送轻量级 `GetFlightInfo` 请求获取查询规划与一组 `(Endpoint, Ticket)` 令牌，随后直接向多个 Worker 节点并发发起 `DoGet(Ticket)` 流式拉取，绕开单协调节点带宽天花板。
+- **批级 SIMD 与现代压缩友好**：列式载荷天然保持同类型数据连续排布，在跨机房低带宽场景下顺手叠加 LZ4 / Zstd 块压缩即可获得极高压缩比，而无需触碰逐行解析逻辑。
+
+| 对比维度 | 传统行式协议（PG Wire / MySQL / JDBC） | 列式零拷贝协议（Apache Arrow Flight / ADBC） |
+| --- | --- | --- |
+| **数据组织与转换** | 引擎列式 $\to$ 逐行序列化 $\to$ 驱动行对象 $\to$ 客户端再转列 | 端到端统一 Arrow 列式内存布局，近零拷贝直通 |
+| **CPU 消耗分布** | 70%+ CPU 耗在逐行编解码、类型转换与对象分配 | 几乎无逐行序列化开销，CPU 瓶颈大幅前移至网络/解压 |
+| **并行导出架构** | 单连接经由单一 Coordinator 串行汇总外发 | 控制面与数据面解耦，客户端并行直连多 Worker 拉流 |
+| **百万行级典型吞吐** | 20–100 MB/s（远低于现代网卡线速） | 1–10+ GB/s（**10～50 倍提升**，可打满高速网卡） |
+| **最佳适用边界** | OLTP 单行/小批量点查（低首包延迟、生态最广） | OLAP 大结果集导出、分布式节点间 Exchange、AI/数据科学提数 |
+
+---
+
+## 5.5 延伸：环状多表连接与 Worst-Case Optimal Join（WCOJ）直觉
+
+本章前面讨论的所有 Hash Join 优化，都建立在一个隐藏前提之上：它们全部属于 **二元连接（Binary Join）**——执行树上的每个 Join 算子每次只接收两张表（或两个中间结果），按选定的连接顺序两两依次关联。对于星型模型（Star Schema）或树状连接图，二元 Hash Join 配合 Runtime Filter 已经接近理论极限；但一旦遇到图分析、风控反欺诈或知识图谱中常见的 **环状连接（Cyclic Join）**，二元连接会撞上一道无法通过“调整连接顺序”绕开的数学高墙。
+
+### 5.5.1 三角形查询为何让任意二元 Hash Join 爆炸
+
+考虑最经典的 **三角形查询（Triangle Query）**——在社交网络或资金交易图中寻找所有闭合三元组：
+
+```sql
+SELECT R.a, S.b, T.c
+FROM R JOIN S ON R.b = S.b
+       JOIN T ON S.c = T.c AND T.a = R.a;
+```
+
+记三张边表为 $R(a, b)$、$S(b, c)$、$T(c, a)$，假设每张表各有 $N = 2M + 1$ 行（构造一个包含超级枢纽节点 `0` 的典型星型反例）：
+
+$$R = S = T = \{(0, 0)\} \cup \{(0, i) \mid 1 \le i \le M\} \cup \{(i, 0) \mid 1 \le i \le M\}$$
+
+取 $M = 10{,}000$（每张表仅 **20,001 行**，内存里连 1 MB 都不到），对比真实输出规模与任意二元连接的中间结果规模：
+
+- **真实最终三角形数量**：由于每条边至少有一端是 `0`，合法三角形 `(a, b, c)` 只能包含至少两个 `0`（即 `(0, 0, 0)`、`(0, i, 0)`、`(i, 0, 0)`、`(0, 0, i)`），总计仅有 $3M + 1 = \mathbf{30{,}001\text{ 行}}$（严格为 $O(N)$）。
+- **任意二元 Hash Join 的中间结果**：由于 $R, S, T$ 完全对称，无论优化器选择 `(R ⋈ S) ⋈ T`、`(S ⋈ T) ⋈ R` 还是 `(R ⋈ T) ⋈ S`，第一步两表连接都会在公共键取 `0` 时发生笛卡尔爆炸——例如先算 $R(a, b) \bowtie S(b, c)$，当 $b = 0$ 时，$R$ 中 $M$ 条 `(i, 0)` 会与 $S$ 中 $M$ 条 `(0, j)` 两两配对，凭空生成 $M^2 = \mathbf{1\text{ 亿行}}$ 形如 `(i, 0, j)`（$i, j \ge 1$）的中间结果！而等下一步拿着这 1 亿行去探测 $T(c, a)$ 时，由于 $T$ 中根本不存在两端均非零的边 `(j, i)`，这 **1 亿行中间结果竟然 100% 全部作废**！
+
+根本病灶在于：**二元连接每次只看两张表，对第三张表（$T$）已经存在的闭合约束“视而不见”**，被迫先把 $O(N^2)$ 的中间结果全量物化或探测一遍，再在最后一步扔掉。而根据数据库理论里程碑 **AGM 界（Atserias–Grohe–Marx Bound, FOCS 2008）**，三张大小均为 $N$ 的表构成的三角形查询，在任何数据分布下的最大可能输出规模严格不超过 $O(N^{3/2}) = O(N^{1.5})$。任何传统二元连接计划在最坏情况下都需要 $O(N^2)$ 时间，与理论下界之间存在一个无法弥合的 $\sqrt{N}$ 性能鸿沟。
+
+### 5.5.2 Leapfrog Triejoin：按属性多路求交直抵 AGM 界
+
+为了跨越这一鸿沟，**Worst-Case Optimal Join（WCOJ，最坏情况最优连接）** 家族——以 **Leapfrog Triejoin（Veldhuizen, ICDT 2014）** 为代表——彻底颠覆了“一次连两张表（Table-at-a-Time）”的传统思维，改为 **“一次定一个属性（Attribute-at-a-Time）”的多表协同有序求交**。
+
+算法先将三张表按全局属性序（例如 $a \to b \to c$）组织成紧凑的有序前缀树（Trie，或按两列联合排序的数组/索引）：$R(a, b)$ 按 `(a, b)` 有序、$S(b, c)$ 按 `(b, c)` 有序、$T(a, c)$ 按 `(a, c)` 有序。执行时逐列展开多路交集：
+
+```mermaid
+flowchart TD
+    L1["第 1 层定属性 a: R(a) 与 T(a) 有序求交"] --> L2["第 2 层定属性 b: 固定 a 后，R_a(b) 与 S(b) 蛙跳求交"]
+    L2 --> L3["第 3 层定属性 c: 固定 (a, b) 后，S_b(c) 与 T_a(c) 蛙跳求交"]
+    L3 --> Out["直接输出合法三角形 (a, b, c): 零无效中间物化"]
+```
+
+这一过程之所以能从 $O(N^2)$ 奇迹般压回 $O(N^{1.5})$（在上述反例中甚至直接降回 $O(N)$），靠的是两项精妙设计：
+
+1. **同时引入全部约束**：当外层固定了 $a = i \ge 1$ 后，进入第二层查看 $R[i]$ 的 $b$ 集合，发现只有唯一的 `{0}`，于是立刻锁定 $b = 0$；接着进入第三层求 $S[0]$（含 10,001 个元素）与 $T[i]$（仅含 `{0}` 这 1 个元素）的交集。
+2. **Leapfrog（蛙跳）双向二分求交**：对两个有序集合求交时，迭代指针轮流以“指数跳跃 + 二分查找（Galloping Search）”追赶对方当前最大值。其时间复杂度严格受控于**较短集合的规模** $O(\min(|L_1|, |L_2|) \cdot \log \frac{\max(|L_1|, |L_2|)}{\min(|L_1|, |L_2|)})$。因此即便 $S[0]$ 有 10,001 个元素，由于 $T[i]$ 仅有 1 个元素 `{0}`，蛙跳求交只需 1 次二分探查即可结束，**彻底跳过了那 10,000 个注定无效的 $j$**，全程零中间结果爆炸！
+
+| 对比维度 | 传统二元 Hash Join | Worst-Case Optimal Join（Leapfrog Triejoin） |
+| --- | --- | --- |
+| **执行粒度** | Table-at-a-Time（每次合并 2 张表） | Attribute-at-a-Time（每次联合求交 1 个属性） |
+| **三角形查询最坏复杂度** | $O(N^2)$（无论如何调整连接顺序） | $O(N^{1.5})$（严格达到 AGM 理论最优上界） |
+| **中间结果物化** | 环状查询易产生巨量被后续淘汰的无效中间行 | 全程流式回溯求交，几乎零无效中间结果 |
+| **前置数据结构要求** | 动态构建无序哈希表即可，对无环查询极快 | 需要按属性序建立有序 Trie / 哈希前缀索引 |
+| **现代工程落点** | 所有通用关系型与 OLAP 引擎的主力路径 | 图数据库（Kùzu）、Umbra 混合 WCOJ 及 Free Join 统一框架 |
+
+> **工程融合方向**：由于 WCOJ 需要为参与环状连接的表预构建有序索引或哈希 Trie，在普通的无环星型/雪花查询上反而不如向量化二元 Hash Join 轻量高效。因此，现代前沿内核（如 Umbra 以及学术界最新的 **Free Join** 统一架构）正在将两者融为一体——在优化器检测到连接图存在环状子图（Cyclic Subgraph）时，仅对成环的核心子图触发 WCOJ 多路求交，而外围非环表依然走常规向量化 Hash Join，兼得二者的理论最优与工程极速。
+
 ---
 
 ## 参考资料
@@ -285,10 +380,11 @@ flowchart LR
 1. Spyros Blanas, Yinan Li, Jignesh M. Patel. *Design and Evaluation of Main Memory Hash Join Algorithms for Multi-core CPUs*. SIGMOD 2011.
 2. Cagri Balkesen, Jens Teubner, Gustavo Alonso, M. Tamer Özsu. *Main-Memory Hash Joins on Multi-Core CPUs: Tuning to the Underlying Hardware*. ICDE / VLDB 2013.
 3. Viktor Leis, Peter Boncz, Alfons Kemper, Thomas Neumann. *Morsel-Driven Parallelism: A NUMA-Aware Query Evaluation Framework for the Many-Core Age*. SIGMOD 2014.
-4. CMU 15-721 (Spring 2024), *Advanced Database Systems — Lecture #09: Joins & Lecture #12: Parallel Execution*. https://15721.courses.cs.cmu.edu/spring2024/
-5. DuckDB Engineering Blog, *External Aggregation in DuckDB* & *Out-of-Core Hash Join*. https://duckdb.org/blog/
-6. StarRocks & Apache Doris Documentation, *Runtime Filter & Distributed Join Execution (Broadcast / Shuffle / Bucket Shuffle / Colocate)*.
+4. Mark Raasveldt, Hannes Mühleisen. *Don't Hold My Data Hostage — A Case for Client Protocol Redesign*. VLDB 2017.
+5. Todd L. Veldhuizen. *Leapfrog Triejoin: A Simple, Worst-Case Optimal Join Algorithm*. ICDT 2014; Hung Q. Ngo, Ely Porat, Christopher Ré, Atri Rudra. *Worst-case Optimal Join Algorithms*. PODS 2012.
+6. CMU 15-721 (Spring 2024), *Advanced Database Systems — Lecture #09: Joins, Lecture #10: Worst-Case Optimal Joins & Lecture #12: Networking / Protocols*. https://15721.courses.cs.cmu.edu/spring2024/
+7. Apache Arrow Flight RPC & ADBC Official Documentation; DuckDB Engineering Blog (*External Aggregation* & *Out-of-Core Hash Join*); StarRocks & Apache Doris Distributed Join Documentation.
 
 ---
 
-> [返回模块总览](./README.md) · [上一篇](./02-查询编译（JIT）与多核并行调度（Morsel-Driven）.md) · [下一篇](<./04-查询优化器内核：逻辑重写、RBO 与 Cascades CBO.md>)
+> [返回模块总览](./README.md) · [上一篇](./04-多核并行调度与资源协调（Morsel-Driven与NUMA）.md) · [下一篇](./06-查询优化器内核：逻辑重写、RBO与Cascades-CBO.md)
