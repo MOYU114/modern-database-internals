@@ -81,6 +81,23 @@ size_t simd_filter_avx2(const int32_t* status, const int32_t* amount,
 }
 ```
 
+> **8 行具体数字走查（一秒看懂上面那段 AVX2 Intrinsics 在干什么）**：
+>
+> 假设 `paid_val = 1`、`min_amount = 100`，本轮加载的 8 行连续数据如下：
+>
+> | 通道下标 `i + bit` | `0` | `1` | `2` | `3` | `4` | `5` | `6` | `7` |
+> | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+> | `status`（`== 1`？） | `1` (真) | `0` (假) | `1` (真) | `1` (真) | `0` (假) | `1` (真) | `1` (真) | `1` (真) |
+> | `amount`（`> 100`？） | `50` (假) | `200` (真) | `150` (真) | `80` (假) | `300` (真) | `120` (真) | `40` (假) | `250` (真) |
+> | `m_all = m_st & m_amt` | `0` | `0` | **`0xFFFFFFFF`** | `0` | `0` | **`0xFFFFFFFF`** | `0` | **`0xFFFFFFFF`** |
+>
+> 1. **1 条指令压成 8-bit 掩码**：`_mm256_movemask_ps` 抽取 8 个通道的最高位（`0xFFFFFFFF` 取 1，`0` 取 0），直接得到 1 个字节 `mask = 0b10100100`（低位对应下标 0，高位对应下标 7，因此第 2、5、7 位为 1）。
+> 2. **只对命中的 3 位做提取**：内层 `while (mask != 0)` 仅循环 **3 次**（而不是 8 次）：
+>    - 第 1 次：`__builtin_ctz(0b10100100) = 2` → 写入 `sel_vec[0] = 2`，清除最低 1 位得 `0b10100000`；
+>    - 第 2 次：`__builtin_ctz(0b10100000) = 5` → 写入 `sel_vec[1] = 5`，清除最低 1 位得 `0b10000000`；
+>    - 第 3 次：`__builtin_ctz(0b10000000) = 7` → 写入 `sel_vec[2] = 7`，清除后 `mask == 0` 退出！
+> 3. **全未命中秒跳**：如果 8 行全不满足，`mask == 0` 直接 `continue`，连提取循环都不用进。
+
 向 **AVX-512（512-bit）** 演进时，向量宽度不仅翻倍至 **16 路 `int32`**，指令集本身还为数据库算子引入了两项质变特性：
 1. **原生掩码寄存器（`__mmask16`）**：`_mm512_cmpgt_epi32_mask` 直接产出 16-bit 掩码寄存器，省去额外的 `movemask` 转换。
 2. **单指令无分支压缩存储（Compress Store）**：`_mm512_mask_compressstoreu_epi32` 可按 16-bit 掩码将命中行号紧缩后直接写回 `sel_vec`，彻底消灭内层 `while (mask != 0)` 循环。此外，AVX-512 的冲突检测指令（`VPCONFLICT`）还让带重复键的向量化直方图与哈希聚合成为可能。工程上需留意早期 Intel Skylake/Cascade Lake 处理器执行重型 512-bit 指令时可能触发轻度降频，而在新一代 Intel Sapphire Rapids 与 AMD Zen 4/5 上该降频副作用已基本消除。
@@ -185,6 +202,24 @@ struct HashJoinOp : CodegenOp {
     }
 };
 ```
+
+> **编译期 4 步拼积木走查（为什么代码生成器自己不跑数据，而是“吐代码”）**：
+>
+> 以简化的 3 算子树 `HashAgg → Filter → TableScan` 为例，在 SQL 真正扫描第一行数据**之前**，编译器先沿着树走一趟“向下 `produce` + 向上 `consume`”，像拼字符串一样把目标代码拼出来：
+> ```text
+> [向下 produce 阶段：找源头]
+> 1. HashAgg.produce()   → 调用子算子 Filter.produce()
+> 2. Filter.produce()    → 调用子算子 TableScan.produce()
+>
+> [向上 consume 阶段：逐层往同一份代码缓冲区 emit 代码]
+> 3. TableScan.produce() 先写下外层循环头："for (size_t i = 0; i < n; ++i) {"
+>    └─ 随即回调父算子 Filter.consume()
+>       └─ Filter 紧接着写下："  if (!(created_at[i] >= ... && status[i] == PAID)) continue;"
+>          └─ 随即回调父算子 HashAgg.consume()
+>             └─ HashAgg 写下："  groups[user_tier[i]] += amount[i];"  ← 抵达 Breaker，停止向上
+> 4. 回调依次返回，TableScan 补上右大括号："}"
+> ```
+> 走完这 4 步，编译期就产出了一段**完全没有任何 `Operator::next()` 虚函数、所有字段留在 CPU 寄存器里一口气跑完**的 C++/LLVM IR 代码，最后才交给 CPU 执行！
 
 ### 3.3.3 编译前（独立算子）vs 编译后（单层寄存器融合循环）
 
