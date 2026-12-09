@@ -12,36 +12,52 @@
 
 ## 6.1 从一条 SQL 文本到“计划树”：优化器到底在优化什么？
 
-### 6.1.1 先立住地基：SQL 文本 → AST → 逻辑计划树 → 物理计划树
+### 6.1.1 先立住地基：SQL 文本如何经 6 步编译变成一棵 9 层算子计划树？
 
-在聊“谓词下推”和“上百亿种连接顺序”之前，很多初学者脑子里有一个很朴素的疑问：**“SQL 明明只是一段英文字符串，优化器怎么突然就在上面做‘树节点下推’和‘算子替换’了？”**
+在聊“谓词下推”和“上百亿种连接顺序”之前，很多初学者脑子里有一个很朴素的疑问：**“SQL 明明只是一段以 `SELECT` 开头的英文字符串，数据库到底要经过哪些步骤，按什么顺序把它规划成一棵算子树？”**
 
-拿一条 2 表分析查询举例，看看一条 SQL 在走进执行引擎前经历的四次变身：
+一条 SQL 走进执行引擎前，会依次穿过 **6 道前端编译管线**：
+1. **Lexer（词法分析）**：把纯文本切成 Token 流（关键字 `SELECT`、标识符 `orders`、常量 `'PAID'`、运算符 `=`）。
+2. **Parser（语法分析）→ AST**：按 SQL 文法把 Token 流拼成抽象语法树（`SelectStmt`、`JoinClause`、`WhereExpr`），只检查语法拼写，此时还不知道 `orders` 表存不存在。
+3. **Binder / Analyzer（语义绑定）→ Bound AST**：查询系统元数据目录（Catalog），校验库表和列是否存在、把列名绑定成具体列 ID 与数据类型（`DECIMAL`）、展开 `SELECT *` 与视图，同时完成库表/列权限校验。
+4. **Planner（逻辑计划生成）→ 初始逻辑计划树**：把绑定后的 AST 翻译成一棵**自底向上流动的关系代数算子树**——此时只描述“做什么”（如 `LogicalJoin`、`LogicalAggregate`），还不关心底层具体算法。
+5. **Optimizer（RBO + CBO 优化）→ 最优物理计划树**：先由 RBO 做谓词下推、列裁剪、`Sort + Limit → TopN` 融合等等价瘦身，再由 CBO 结合统计信息敲定连接顺序、物理算子算法（Hash / Merge / Index NLJ）与分布式通信拓扑。
+6. **Scheduler / Fragmenter（切段调度）**：分布式 MPP 引擎以 `Exchange` 为边界将物理树切分成多个可跨机并发的 **Fragment（Stage）**，单机执行器再以 Pipeline Breaker 切成 **Pipeline** 送入多核线程池执行。
+
+![一条 SQL 的完整生命周期：6 步前端编译管线与 9 层算子规划树](../assets/diagrams/sql-to-physical-plan-pipeline.svg)
+
+**最容易踩坑的认知反差：SQL 书写顺序 ≠ Planner 建树顺序！**  
+SQL 语法规定把 `SELECT` 写在最前面，但数据流必须**从最底层的表扫描自底向上逐层加工**。拿一条覆盖几乎全部子句的“全家桶” SQL 举例：
 
 ```sql
-SELECT u.city, SUM(o.amount)
-FROM orders o JOIN users u ON o.user_id = u.id
+SELECT DISTINCT u.city, SUM(o.amount) AS gmv,
+       RANK() OVER (ORDER BY SUM(o.amount) DESC) AS rk
+FROM orders o
+JOIN users u ON o.user_id = u.id
 WHERE o.status = 'PAID'
-GROUP BY u.city;
+GROUP BY u.city
+HAVING SUM(o.amount) > 10000
+ORDER BY gmv DESC
+LIMIT 10;
 ```
 
-1. **Parser（语法解析）→ AST（抽象语法树）**：检查语法拼写，把纯文本拆成结构化的语法节点（`SelectStmt`、`JoinClause`、`WhereExpr`），此时还不知道 `orders` 表存不存在。
-2. **Binder / Analyzer（语义绑定）→ 绑定后的树**：查询元数据目录（Catalog），校验表和列是否真实存在、把 `o.amount` 绑定为具体列 ID 与数据类型（`DECIMAL`），同时完成列权限校验。
-3. **Logical Plan（逻辑计划树——只说“做什么”，不说“怎么干”）**：翻译成一棵**关系代数算子树**（从下往上读数据流），比如只写 `LogicalJoin` 和 `LogicalAgg`，还不关心具体用 Hash 还是 Sort-Merge：
-4. **Physical Plan（物理计划树——精确拍板“怎么干”）**：优化器给每个逻辑节点挑定具体算法与分布式通信方式，最终交付执行引擎：
+Planner 按严格的数据依赖顺序，自底向上依次规划出 9 层核心算子；进入优化阶段后，每层又会落地为具体的物理算子：
 
-```text
-【逻辑计划树（只描述数学语义）】                  【优化后的物理计划树（具体落地方案）】
-      LogicalAgg(GROUP BY u.city)                   HashAgg(Two-Level, u.city)
-                 │                                              │
-        LogicalFilter(o.status='PAID')              HashJoin(Build: users, Probe: orders)
-                 │                                    ┌─────────┴──────────┐
-     LogicalJoin(o.user_id = u.id)           Exchange(Broadcast)      ColumnarScan(orders)
-       ┌─────────┴─────────┐                          │               + Filter(status='PAID')  ← 谓词已下推!
-LogicalScan(orders)  LogicalScan(users)     ColumnarScan(users)       + 仅读3列(user_id,amount,status) ← 列已裁剪!
-```
+| 规划顺序（自底向上） | 对应 SQL 子句 | 初始逻辑算子 | 优化后常见物理算子与关键变身 |
+| --- | --- | --- | --- |
+| **1. 读表** | `FROM` | `LogicalScan` | `SeqScan` / `IndexScan` / `ColumnarScan`（承接下推后的谓词、列裁剪、ZoneMap 与 Runtime Filter） |
+| **2. 关联** | `JOIN ... ON` | `LogicalJoin` | `HashJoin` / `SortMergeJoin` / `IndexNLJ`（分布式下前置 `Broadcast / Hash / Bucket Exchange`） |
+| **3. 行过滤** | `WHERE` | `LogicalFilter` | RBO 尽可能下推到 `Scan` 内部甚至存储层（`PREWHERE` / 索引范围）；无法下推的留在 Join 上方 |
+| **4. 分组聚合** | `GROUP BY` + 聚合函数 | `LogicalAggregate` | `Local HashAgg → Exchange → Global HashAgg`（已有序时切 `StreamAgg`；高基数升级 `Two-Level + Spill`） |
+| **5. 组后过滤** | `HAVING` | `LogicalFilter` | 留在 `Aggregate` 上方过滤分组统计值（除非过滤条件仅涉及分组键，否则**严禁**下推到聚合前） |
+| **6. 窗口计算** | `OVER (PARTITION BY ... ORDER BY ...)` | `LogicalWindow` | 常由 Enforcer 自动插入 `Exchange(PARTITION BY) + Sort(ORDER BY)`，再流式滑窗计算 |
+| **7. 投影计算** | `SELECT` 列表达式与别名 | `LogicalProject` | 向量化表达式求值（算术、函数、类型强转）；纯列重命名常被融合消除 |
+| **8. 去重** | `DISTINCT` | `LogicalDistinct` | 底层常直接复用无聚合函数的 `HashAgg` 或 `Sort + Unique` 实现 |
+| **9. 排序与截断** | `ORDER BY` + `LIMIT` | `LogicalSort` + `LogicalLimit` | **经典合并为 `TopN` 堆排序算子**（只维护大小为 $K$ 的堆，避免全量排序；分布式走 `Local TopN → Gather → Global TopN`） |
 
-看懂左右这两棵树的对照，整章的脉络就一清二楚了：**查询优化器干的活，就是把左边这棵照字面直译的“笨拙逻辑树”，一步步变形、瘦身并落地成右边这棵飞快且省资源的“最优物理树”！**
+> **瞬间解惑一个经典 SQL 报错**：为什么 `WHERE gmv > 10000` 会报错找不到列 `gmv`，而 `ORDER BY gmv DESC` 却完全合法？看上面这张自底向上的算子阶梯就秒懂了——`WHERE`（第 3 层）在 `SELECT` 投影（第 7 层）**之前**执行，当时别名 `gmv` 压根还没算出来；而 `ORDER BY`（第 9 层）排在 `SELECT` 之后，当然可以直接引用！
+
+看懂初始逻辑树与优化后物理树的对照，整章的脉络也就一清二楚了：**查询优化器干的活，就是把左边这棵照字面直译的“笨拙逻辑树”，一步步变形、瘦身、合并并落地成右边这棵飞快且省资源的“最优物理树”！**
 
 ### 6.1.2 同样一条 SQL，为什么换个执行顺序速度能差一万倍？
 

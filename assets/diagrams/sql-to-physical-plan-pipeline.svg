@@ -1,0 +1,162 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" width="960" height="560">
+  <defs>
+    <style>
+      .font { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif; }
+      .mono { font-family: "SFMono-Regular", Menlo, Monaco, Consolas, monospace; }
+      .title { font-size: 18px; font-weight: 700; fill: #0f172a; }
+      .subtitle { font-size: 12.5px; fill: #475569; }
+      .sec-title { font-size: 14px; font-weight: 700; fill: #0f172a; }
+      .tag { font-size: 11px; font-weight: 700; fill: #ffffff; }
+      .box-title { font-size: 12px; font-weight: 700; fill: #0f172a; }
+      .small { font-size: 11px; fill: #334155; }
+      .muted { font-size: 10.5px; fill: #64748b; }
+    </style>
+    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/>
+    </marker>
+    <marker id="arr-b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arr-g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="960" height="560" rx="14" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+  <text x="28" y="34" class="font title">一条 SQL 的完整生命周期：6 步前端编译管线与 9 层算子规划树</text>
+  <text x="28" y="54" class="font subtitle">SQL 书写以 SELECT 开头，而 Planner 必须按数据流自底向上建树（FROM → JOIN → WHERE → GROUP BY → HAVING → WINDOW → SELECT → DISTINCT → TOP-N）</text>
+
+  <!-- ==================== TOP: 6-STEP COMPILATION PIPELINE ==================== -->
+  <rect x="24" y="72" width="912" height="132" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.3"/>
+  <rect x="38" y="84" width="132" height="22" rx="5" fill="#2563eb"/>
+  <text x="104" y="99" text-anchor="middle" class="font tag">前端 6 步编译管线</text>
+  <text x="182" y="100" class="font sec-title">从英文字符串到分布式可调度执行的完整转换链路</text>
+
+  <g transform="translate(38, 118)">
+    <!-- 1. Lexer -->
+    <rect x="0" y="0" width="128" height="72" rx="7" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.4"/>
+    <text x="64" y="20" text-anchor="middle" class="font box-title" fill="#1d4ed8">1. Lexer</text>
+    <text x="64" y="38" text-anchor="middle" class="font small">词法分析切 Token</text>
+    <text x="64" y="56" text-anchor="middle" class="mono muted">SELECT, FROM...</text>
+
+    <line x1="128" y1="36" x2="148" y2="36" stroke="#64748b" stroke-width="1.6" marker-end="url(#arr)"/>
+
+    <!-- 2. Parser -->
+    <rect x="152" y="0" width="128" height="72" rx="7" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.4"/>
+    <text x="216" y="20" text-anchor="middle" class="font box-title" fill="#1d4ed8">2. Parser</text>
+    <text x="216" y="38" text-anchor="middle" class="font small">文法校验拼 AST</text>
+    <text x="216" y="56" text-anchor="middle" class="mono muted">SelectStmt 语法树</text>
+
+    <line x1="280" y1="36" x2="300" y2="36" stroke="#64748b" stroke-width="1.6" marker-end="url(#arr)"/>
+
+    <!-- 3. Binder -->
+    <rect x="304" y="0" width="128" height="72" rx="7" fill="#e0e7ff" stroke="#4f46e5" stroke-width="1.4"/>
+    <text x="368" y="20" text-anchor="middle" class="font box-title" fill="#3730a3">3. Binder</text>
+    <text x="368" y="38" text-anchor="middle" class="font small">查 Catalog 语义绑定</text>
+    <text x="368" y="56" text-anchor="middle" class="font muted">表/列/类型/权限校验</text>
+
+    <line x1="432" y1="36" x2="452" y2="36" stroke="#64748b" stroke-width="1.6" marker-end="url(#arr)"/>
+
+    <!-- 4. Planner -->
+    <rect x="456" y="0" width="128" height="72" rx="7" fill="#fef3c7" stroke="#d97706" stroke-width="1.4"/>
+    <text x="520" y="20" text-anchor="middle" class="font box-title" fill="#b45309">4. Planner</text>
+    <text x="520" y="38" text-anchor="middle" class="font small">翻译初始逻辑树</text>
+    <text x="520" y="56" text-anchor="middle" class="font muted">只定“做什么”</text>
+
+    <line x1="584" y1="36" x2="604" y2="36" stroke="#64748b" stroke-width="1.6" marker-end="url(#arr)"/>
+
+    <!-- 5. Optimizer -->
+    <rect x="608" y="0" width="128" height="72" rx="7" fill="#dcfce7" stroke="#16a34a" stroke-width="1.6"/>
+    <text x="672" y="20" text-anchor="middle" class="font box-title" fill="#15803d">5. Optimizer</text>
+    <text x="672" y="38" text-anchor="middle" class="font small">RBO 重写 + CBO</text>
+    <text x="672" y="56" text-anchor="middle" class="font muted">敲定物理算法与拓扑</text>
+
+    <line x1="736" y1="36" x2="756" y2="36" stroke="#64748b" stroke-width="1.6" marker-end="url(#arr)"/>
+
+    <!-- 6. Fragmenter -->
+    <rect x="760" y="0" width="124" height="72" rx="7" fill="#f3e8ff" stroke="#7c3aed" stroke-width="1.6"/>
+    <text x="822" y="20" text-anchor="middle" class="font box-title" fill="#6b21a8">6. Scheduler</text>
+    <text x="822" y="38" text-anchor="middle" class="font small">按 Exchange 切段</text>
+    <text x="822" y="56" text-anchor="middle" class="font muted">Fragment / Pipeline</text>
+  </g>
+
+  <!-- ==================== BOTTOM LEFT: INITIAL LOGICAL OPERATOR LADDER ==================== -->
+  <rect x="24" y="220" width="446" height="320" rx="10" fill="#fffbeb" stroke="#fcd34d" stroke-width="1.4"/>
+  <rect x="38" y="232" width="166" height="22" rx="5" fill="#d97706"/>
+  <text x="121" y="247" text-anchor="middle" class="font tag">初始逻辑计划（自底向上）</text>
+  <text x="214" y="248" class="font sec-title">Planner 严格按语义逐层建树</text>
+
+  <g transform="translate(42, 266)">
+    <!-- Top to bottom = Step 9 down to Step 1 -->
+    <rect x="0" y="0" width="410" height="24" rx="5" fill="#ffffff" stroke="#f59e0b"/>
+    <text x="10" y="16" class="mono small" fill="#b45309">9. ORDER BY + LIMIT</text>
+    <text x="176" y="16" class="font small">→ LogicalSort + LogicalLimit</text>
+
+    <rect x="0" y="30" width="410" height="24" rx="5" fill="#ffffff" stroke="#f59e0b"/>
+    <text x="10" y="46" class="mono small" fill="#b45309">8. DISTINCT</text>
+    <text x="176" y="46" class="font small">→ LogicalDistinct（结果去重）</text>
+
+    <rect x="0" y="60" width="410" height="24" rx="5" fill="#ffffff" stroke="#f59e0b"/>
+    <text x="10" y="76" class="mono small" fill="#b45309">7. SELECT expr</text>
+    <text x="176" y="76" class="font small">→ LogicalProject（算术表达式/别名）</text>
+
+    <rect x="0" y="90" width="410" height="24" rx="5" fill="#ffffff" stroke="#f59e0b"/>
+    <text x="10" y="106" class="mono small" fill="#b45309">6. OVER (...)</text>
+    <text x="176" y="106" class="font small">→ LogicalWindow（排名/滑窗计算）</text>
+
+    <rect x="0" y="120" width="410" height="24" rx="5" fill="#ffffff" stroke="#f59e0b"/>
+    <text x="10" y="136" class="mono small" fill="#b45309">5. HAVING</text>
+    <text x="176" y="136" class="font small">→ LogicalFilter（过滤分组统计值）</text>
+
+    <rect x="0" y="150" width="410" height="24" rx="5" fill="#ffffff" stroke="#f59e0b"/>
+    <text x="10" y="166" class="mono small" fill="#b45309">4. GROUP BY</text>
+    <text x="176" y="166" class="font small">→ LogicalAggregate（分组聚合）</text>
+
+    <rect x="0" y="180" width="410" height="24" rx="5" fill="#fef3c7" stroke="#d97706" stroke-width="1.4"/>
+    <text x="10" y="196" class="mono box-title" fill="#92400e">3. WHERE</text>
+    <text x="176" y="196" class="font small" fill="#92400e">→ LogicalFilter（行过滤 · 优化前偏高）</text>
+
+    <rect x="0" y="210" width="410" height="24" rx="5" fill="#ffffff" stroke="#f59e0b"/>
+    <text x="10" y="226" class="mono small" fill="#b45309">2. JOIN ... ON</text>
+    <text x="176" y="226" class="font small">→ LogicalJoin（多表连接）</text>
+
+    <rect x="0" y="240" width="410" height="24" rx="5" fill="#ffffff" stroke="#f59e0b"/>
+    <text x="10" y="256" class="mono small" fill="#b45309">1. FROM 表</text>
+    <text x="176" y="256" class="font small">→ LogicalScan（数据流最底层起点 ↑）</text>
+  </g>
+
+  <!-- Arrow Left -> Right -->
+  <line x1="470" y1="380" x2="492" y2="380" stroke="#059669" stroke-width="2.4" marker-end="url(#arr-g)"/>
+
+  <!-- ==================== BOTTOM RIGHT: OPTIMIZED PHYSICAL + FRAGMENTS ==================== -->
+  <rect x="498" y="220" width="438" height="320" rx="10" fill="#ecfdf5" stroke="#6ee7b7" stroke-width="1.4"/>
+  <rect x="512" y="232" width="188" height="22" rx="5" fill="#059669"/>
+  <text x="606" y="247" text-anchor="middle" class="font tag">优化后物理计划 &amp; Fragment</text>
+  <text x="710" y="248" class="font sec-title">融合、下推与分布式切段</text>
+
+  <!-- Fragment 3 -->
+  <rect x="514" y="266" width="406" height="68" rx="7" fill="#ffffff" stroke="#059669" stroke-width="1.5"/>
+  <text x="526" y="284" class="font box-title" fill="#047857">Fragment 3（汇聚节点 · 最终输出）</text>
+  <text x="526" y="302" class="mono small">Global TopN(10)  ← Sort + Limit 合并免全排!</text>
+  <text x="526" y="320" class="mono small">↑ Window(RANK) ← Filter(HAVING) ← Global HashAgg</text>
+
+  <!-- Exchange Divider -->
+  <rect x="556" y="340" width="322" height="22" rx="11" fill="#fef3c7" stroke="#d97706"/>
+  <text x="717" y="355" text-anchor="middle" class="mono small" fill="#92400e">▲ Exchange: Hash Shuffle(city) / Gather ▲</text>
+
+  <!-- Fragment 2 -->
+  <rect x="514" y="368" width="406" height="84" rx="7" fill="#ffffff" stroke="#059669" stroke-width="1.5"/>
+  <text x="526" y="386" class="font box-title" fill="#047857">Fragment 2（多机并行计算核心）</text>
+  <text x="526" y="404" class="mono small">Local HashAgg(city)  ← 本地预聚合压低 1000x 流量</text>
+  <text x="526" y="422" class="mono small">↑ HashJoin(Build: users, Probe: orders) + RuntimeFilter</text>
+  <text x="526" y="440" class="mono small" fill="#1d4ed8">↑ ColumnarScan(orders) + 下推 WHERE + 仅读 3 列</text>
+
+  <!-- Exchange Divider -->
+  <rect x="556" y="458" width="322" height="22" rx="11" fill="#fef3c7" stroke="#d97706"/>
+  <text x="717" y="473" text-anchor="middle" class="mono small" fill="#92400e">▲ Exchange: Broadcast(users 小维表) ▲</text>
+
+  <!-- Fragment 1 -->
+  <rect x="514" y="486" width="406" height="42" rx="7" fill="#d1fae5" stroke="#059669" stroke-width="1.5"/>
+  <text x="526" y="504" class="font box-title" fill="#065f46">Fragment 1（维表扫描）</text>
+  <text x="526" y="520" class="mono small">ColumnarScan(users) + 列裁剪(仅读 id, city)</text>
+</svg>
