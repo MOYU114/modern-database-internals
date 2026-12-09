@@ -1,0 +1,127 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" width="960" height="560">
+  <defs>
+    <style>
+      .font { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif; }
+      .mono { font-family: "SFMono-Regular", Menlo, Monaco, Consolas, monospace; }
+      .title { font-size: 18px; font-weight: 700; fill: #0f172a; }
+      .subtitle { font-size: 12.5px; fill: #475569; }
+      .layer-tag { font-size: 12px; font-weight: 700; fill: #ffffff; }
+      .layer-title { font-size: 14px; font-weight: 700; fill: #0f172a; }
+      .box-title { font-size: 12px; font-weight: 700; fill: #0f172a; }
+      .small { font-size: 11px; fill: #334155; }
+      .muted { font-size: 11px; fill: #64748b; }
+    </style>
+    <marker id="down-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/>
+    </marker>
+  </defs>
+
+  <!-- Card Background -->
+  <rect x="0" y="0" width="960" height="560" rx="14" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <text x="28" y="34" class="font title">数据库中的四层“分区（Partitioning）”全景架构</text>
+  <text x="28" y="54" class="font subtitle">一条分析查询自顶向下穿越四层切分：从磁盘目录裁剪 → 集群分片路由 → 跨机网络重分布 → 单机 L2 缓存 / NVMe 溢写</text>
+
+  <!-- ==================== LAYER 1 ==================== -->
+  <rect x="24" y="72" width="912" height="96" rx="10" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.4"/>
+  <rect x="38" y="84" width="84" height="22" rx="5" fill="#2563eb"/>
+  <text x="80" y="99" text-anchor="middle" class="font layer-tag">第 1 层 · 表存储</text>
+  <text x="134" y="100" class="font layer-title">表级逻辑分区（Table Partitioning / PARTITION BY）</text>
+  <text x="530" y="100" class="font small">目标：按时间/地域做冷热隔离、Partition Pruning 裁剪与整目录 Drop/TTL</text>
+
+  <g transform="translate(38, 116)">
+    <rect x="0" y="0" width="150" height="38" rx="6" fill="#ffffff" stroke="#94a3b8" stroke-dasharray="4 3"/>
+    <text x="75" y="16" text-anchor="middle" class="mono small" fill="#94a3b8">2026-01 (跳过)</text>
+    <text x="75" y="31" text-anchor="middle" class="font muted">已归档 / TTL 淘汰</text>
+
+    <rect x="164" y="0" width="150" height="38" rx="6" fill="#ffffff" stroke="#94a3b8" stroke-dasharray="4 3"/>
+    <text x="239" y="16" text-anchor="middle" class="mono small" fill="#94a3b8">2026-02 (跳过)</text>
+    <text x="239" y="31" text-anchor="middle" class="font muted">元数据直接裁剪</text>
+
+    <rect x="328" y="0" width="210" height="38" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="1.8"/>
+    <text x="433" y="16" text-anchor="middle" class="mono box-title" fill="#1d4ed8">2026-03 (命中扫描)</text>
+    <text x="433" y="31" text-anchor="middle" class="font small" fill="#1e40af">仅读取目标月份目录</text>
+
+    <rect x="556" y="0" width="328" height="38" rx="6" fill="#ffffff" stroke="#cbd5e1"/>
+    <text x="570" y="16" class="font box-title">代表实现与铁律：</text>
+    <text x="570" y="31" class="font small">ClickHouse / Doris / PG；切忌按高基数列分区</text>
+  </g>
+
+  <line x1="480" y1="168" x2="480" y2="188" stroke="#64748b" stroke-width="2" marker-end="url(#down-arrow)"/>
+
+  <!-- ==================== LAYER 2 ==================== -->
+  <rect x="24" y="194" width="912" height="96" rx="10" fill="#ecfdf5" stroke="#6ee7b7" stroke-width="1.4"/>
+  <rect x="38" y="206" width="84" height="22" rx="5" fill="#059669"/>
+  <text x="80" y="221" text-anchor="middle" class="font layer-tag">第 2 层 · 集群</text>
+  <text x="134" y="222" class="font layer-title">分布式分片与分桶（Sharding / Bucketing）</text>
+  <text x="470" y="222" class="font small">目标：把单表数据水平打散到多台物理机，解决容量上限与多机并行读写</text>
+
+  <g transform="translate(38, 238)">
+    <rect x="0" y="0" width="174" height="38" rx="6" fill="#d1fae5" stroke="#059669" stroke-width="1.4"/>
+    <text x="87" y="16" text-anchor="middle" class="font box-title">Node 1</text>
+    <text x="87" y="31" text-anchor="middle" class="mono small">Bucket 0..7 / Region [a, m)</text>
+
+    <rect x="188" y="0" width="174" height="38" rx="6" fill="#d1fae5" stroke="#059669" stroke-width="1.4"/>
+    <text x="275" y="16" text-anchor="middle" class="font box-title">Node 2</text>
+    <text x="275" y="31" text-anchor="middle" class="mono small">Bucket 8..15 / Region [m, s)</text>
+
+    <rect x="376" y="0" width="174" height="38" rx="6" fill="#d1fae5" stroke="#059669" stroke-width="1.4"/>
+    <text x="463" y="16" text-anchor="middle" class="font box-title">Node 3</text>
+    <text x="463" y="31" text-anchor="middle" class="mono small">Bucket 16..23 / Region [s, z)</text>
+
+    <rect x="564" y="0" width="320" height="38" rx="6" fill="#ffffff" stroke="#cbd5e1"/>
+    <text x="578" y="16" class="font box-title">两类主流路由：</text>
+    <text x="578" y="31" class="font small">一致性哈希/Hash Bucket（打散）vs Range Split（保序）</text>
+  </g>
+
+  <line x1="480" y1="290" x2="480" y2="310" stroke="#64748b" stroke-width="2" marker-end="url(#down-arrow)"/>
+
+  <!-- ==================== LAYER 3 ==================== -->
+  <rect x="24" y="316" width="912" height="96" rx="10" fill="#fffbeb" stroke="#fcd34d" stroke-width="1.4"/>
+  <rect x="38" y="328" width="84" height="22" rx="5" fill="#d97706"/>
+  <text x="80" y="343" text-anchor="middle" class="font layer-tag">第 3 层 · 网络</text>
+  <text x="134" y="344" class="font layer-title">执行期跨机重分区（Exchange Shuffle）</text>
+  <text x="456" y="344" class="font small">目标：查询运行中把相同 Join Key / Group Key 聚拢到同一计算节点</text>
+
+  <g transform="translate(38, 360)">
+    <rect x="0" y="0" width="192" height="38" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="1.4"/>
+    <text x="96" y="16" text-anchor="middle" class="font box-title">Broadcast 广播</text>
+    <text x="96" y="31" text-anchor="middle" class="font small">小维表全量发往各节点</text>
+
+    <rect x="204" y="0" width="192" height="38" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="1.4"/>
+    <text x="300" y="16" text-anchor="middle" class="font box-title">Hash Shuffle 重分布</text>
+    <text x="300" y="31" text-anchor="middle" class="font small">双大表按 hash(key) 互发</text>
+
+    <rect x="408" y="0" width="192" height="38" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="1.4"/>
+    <text x="504" y="16" text-anchor="middle" class="font box-title">Bucket / Colocate</text>
+    <text x="504" y="31" text-anchor="middle" class="font small">复用第 2 层分桶，零或单边传</text>
+
+    <rect x="612" y="0" width="272" height="38" rx="6" fill="#ffffff" stroke="#cbd5e1"/>
+    <text x="626" y="16" class="font box-title">关键联动：</text>
+    <text x="626" y="31" class="font small">第 2 层同分桶列 → 第 3 层直接省掉 Shuffle</text>
+  </g>
+
+  <line x1="480" y1="412" x2="480" y2="432" stroke="#64748b" stroke-width="2" marker-end="url(#down-arrow)"/>
+
+  <!-- ==================== LAYER 4 ==================== -->
+  <rect x="24" y="438" width="912" height="100" rx="10" fill="#faf5ff" stroke="#d8b4fe" stroke-width="1.4"/>
+  <rect x="38" y="450" width="84" height="22" rx="5" fill="#7c3aed"/>
+  <text x="80" y="465" text-anchor="middle" class="font layer-tag">第 4 层 · 算子</text>
+  <text x="134" y="466" class="font layer-title">单机内存与外存算子分区（Radix / Two-Level / Grace Spill）</text>
+  <text x="562" y="466" class="font small">目标：把超大数据切进 CPU L2 Cache 或按桶落盘防 OOM</text>
+
+  <g transform="translate(38, 482)">
+    <rect x="0" y="0" width="278" height="40" rx="6" fill="#f3e8ff" stroke="#7c3aed" stroke-width="1.4"/>
+    <text x="139" y="16" text-anchor="middle" class="font box-title">Radix 内存基数分区（2,048 桶）</text>
+    <text x="139" y="32" text-anchor="middle" class="font small">每桶 ~250 KB 装进 L2 Cache，消灭 LLC/TLB Miss</text>
+
+    <rect x="294" y="0" width="278" height="40" rx="6" fill="#f3e8ff" stroke="#7c3aed" stroke-width="1.4"/>
+    <text x="433" y="16" text-anchor="middle" class="font box-title">Two-Level 聚合哈希表（256 桶）</text>
+    <text x="433" y="32" text-anchor="middle" class="font small">按高 8 位分桶，无锁并行合并 + 消除整表 Rehash</text>
+
+    <rect x="588" y="0" width="296" height="40" rx="6" fill="#f3e8ff" stroke="#7c3aed" stroke-width="1.4"/>
+    <text x="736" y="16" text-anchor="middle" class="font box-title">Grace / Spill 外存分区（NVMe）</text>
+    <text x="736" y="32" text-anchor="middle" class="font small">超 query_mem_limit 顺序刷盘，逐桶回内存安全收官</text>
+  </g>
+</svg>

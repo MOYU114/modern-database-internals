@@ -1,0 +1,181 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" width="960" height="560">
+  <defs>
+    <style>
+      .font { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif; }
+      .mono { font-family: "SFMono-Regular", Menlo, Monaco, Consolas, monospace; }
+      .title { font-size: 18px; font-weight: 700; fill: #0f172a; }
+      .subtitle { font-size: 12.5px; fill: #475569; }
+      .step-num { font-size: 13px; font-weight: 700; fill: #ffffff; }
+      .step-title { font-size: 14px; font-weight: 700; fill: #0f172a; }
+      .label { font-size: 12px; fill: #334155; }
+      .label-bold { font-size: 12px; font-weight: 700; fill: #0f172a; }
+      .small { font-size: 11px; fill: #475569; }
+      .cell-txt { font-size: 11.5px; font-weight: 600; fill: #0f172a; }
+    </style>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/>
+    </marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arrow-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0d9488"/>
+    </marker>
+  </defs>
+
+  <!-- Card Background -->
+  <rect x="0" y="0" width="960" height="560" rx="14" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <text x="28" y="34" class="font title">多核无锁基数分区（Radix Partitioning）三步执行流水线</text>
+  <text x="28" y="54" class="font subtitle">以 2 个线程（T0 / T1）按哈希低 2 位（00 / 01 / 10 / 11）并行切分 8 行数据为例：全程零锁竞争</text>
+
+  <!-- Color Legend -->
+  <g transform="translate(650, 22)">
+    <rect x="0" y="0" width="66" height="22" rx="5" fill="#dbeafe" stroke="#3b82f6"/>
+    <text x="33" y="15" text-anchor="middle" class="mono small" fill="#1d4ed8">桶 00</text>
+    <rect x="74" y="0" width="66" height="22" rx="5" fill="#dcfce7" stroke="#22c55e"/>
+    <text x="107" y="15" text-anchor="middle" class="mono small" fill="#15803d">桶 01</text>
+    <rect x="148" y="0" width="66" height="22" rx="5" fill="#fef3c7" stroke="#f59e0b"/>
+    <text x="181" y="15" text-anchor="middle" class="mono small" fill="#b45309">桶 10</text>
+    <rect x="222" y="0" width="66" height="22" rx="5" fill="#f3e8ff" stroke="#a855f7"/>
+    <text x="255" y="15" text-anchor="middle" class="mono small" fill="#7e22ce">桶 11</text>
+  </g>
+
+  <!-- ==================== STEP 1 ==================== -->
+  <rect x="24" y="72" width="912" height="142" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.2"/>
+  <circle cx="46" cy="95" r="12" fill="#2563eb"/>
+  <text x="46" y="100" text-anchor="middle" class="font step-num">1</text>
+  <text x="68" y="100" class="font step-title">Pass 1a：局部直方图计数（Local Histogram）—— 各线程只读各自数据块，统计 4 个桶各有多少行</text>
+
+  <!-- Thread 0 Input -->
+  <text x="44" y="132" class="font label-bold" fill="#1d4ed8">线程 T0 输入切片</text>
+  <g transform="translate(155, 114)">
+    <rect x="0" y="0" width="76" height="28" rx="5" fill="#dcfce7" stroke="#22c55e"/>
+    <text x="38" y="18" text-anchor="middle" class="mono cell-txt">K1 (01)</text>
+    <rect x="84" y="0" width="76" height="28" rx="5" fill="#f3e8ff" stroke="#a855f7"/>
+    <text x="122" y="18" text-anchor="middle" class="mono cell-txt">K2 (11)</text>
+    <rect x="168" y="0" width="76" height="28" rx="5" fill="#dcfce7" stroke="#22c55e"/>
+    <text x="206" y="18" text-anchor="middle" class="mono cell-txt">K3 (01)</text>
+    <rect x="252" y="0" width="76" height="28" rx="5" fill="#dbeafe" stroke="#3b82f6"/>
+    <text x="290" y="18" text-anchor="middle" class="mono cell-txt">K4 (00)</text>
+  </g>
+  <line x1="494" y1="128" x2="546" y2="128" stroke="#2563eb" stroke-width="1.8" marker-end="url(#arrow-blue)"/>
+  <text x="558" y="132" class="font label-bold">T0 私有计数</text>
+  <g transform="translate(648, 114)">
+    <rect x="0" y="0" width="62" height="28" rx="5" fill="#dbeafe" stroke="#3b82f6"/>
+    <text x="31" y="18" text-anchor="middle" class="mono cell-txt">00: 1</text>
+    <rect x="68" y="0" width="62" height="28" rx="5" fill="#dcfce7" stroke="#22c55e"/>
+    <text x="99" y="18" text-anchor="middle" class="mono cell-txt">01: 2</text>
+    <rect x="136" y="0" width="62" height="28" rx="5" fill="#fef3c7" stroke="#f59e0b"/>
+    <text x="167" y="18" text-anchor="middle" class="mono cell-txt">10: 0</text>
+    <rect x="204" y="0" width="62" height="28" rx="5" fill="#f3e8ff" stroke="#a855f7"/>
+    <text x="235" y="18" text-anchor="middle" class="mono cell-txt">11: 1</text>
+  </g>
+
+  <!-- Thread 1 Input -->
+  <text x="44" y="184" class="font label-bold" fill="#0f766e">线程 T1 输入切片</text>
+  <g transform="translate(155, 166)">
+    <rect x="0" y="0" width="76" height="28" rx="5" fill="#fef3c7" stroke="#f59e0b"/>
+    <text x="38" y="18" text-anchor="middle" class="mono cell-txt">K5 (10)</text>
+    <rect x="84" y="0" width="76" height="28" rx="5" fill="#dbeafe" stroke="#3b82f6"/>
+    <text x="122" y="18" text-anchor="middle" class="mono cell-txt">K6 (00)</text>
+    <rect x="168" y="0" width="76" height="28" rx="5" fill="#f3e8ff" stroke="#a855f7"/>
+    <text x="206" y="18" text-anchor="middle" class="mono cell-txt">K7 (11)</text>
+    <rect x="252" y="0" width="76" height="28" rx="5" fill="#dcfce7" stroke="#22c55e"/>
+    <text x="290" y="18" text-anchor="middle" class="mono cell-txt">K8 (01)</text>
+  </g>
+  <line x1="494" y1="180" x2="546" y2="180" stroke="#0d9488" stroke-width="1.8" marker-end="url(#arrow-teal)"/>
+  <text x="558" y="184" class="font label-bold">T1 私有计数</text>
+  <g transform="translate(648, 166)">
+    <rect x="0" y="0" width="62" height="28" rx="5" fill="#dbeafe" stroke="#3b82f6"/>
+    <text x="31" y="18" text-anchor="middle" class="mono cell-txt">00: 1</text>
+    <rect x="68" y="0" width="62" height="28" rx="5" fill="#dcfce7" stroke="#22c55e"/>
+    <text x="99" y="18" text-anchor="middle" class="mono cell-txt">01: 1</text>
+    <rect x="136" y="0" width="62" height="28" rx="5" fill="#fef3c7" stroke="#f59e0b"/>
+    <text x="167" y="18" text-anchor="middle" class="mono cell-txt">10: 1</text>
+    <rect x="204" y="0" width="62" height="28" rx="5" fill="#f3e8ff" stroke="#a855f7"/>
+    <text x="235" y="18" text-anchor="middle" class="mono cell-txt">11: 1</text>
+  </g>
+
+  <!-- Arrow 1 -> 2 -->
+  <line x1="480" y1="214" x2="480" y2="236" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- ==================== STEP 2 ==================== -->
+  <rect x="24" y="242" width="912" height="114" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.2"/>
+  <circle cx="46" cy="265" r="12" fill="#2563eb"/>
+  <text x="46" y="270" text-anchor="middle" class="font step-num">2</text>
+  <text x="68" y="270" class="font step-title">前缀和分配写指针（Global Prefix Sum）—— 汇总直方图，为每个线程的每个桶划定互不重叠的专属槽位</text>
+
+  <g transform="translate(44, 286)">
+    <!-- Bucket 00 -->
+    <rect x="0" y="0" width="206" height="56" rx="8" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.2"/>
+    <text x="12" y="20" class="font label-bold" fill="#1d4ed8">桶 00（共 2 行 → 区间 [0..1]）</text>
+    <text x="12" y="42" class="mono small">T0 起始偏移=0 · T1 起始偏移=1</text>
+
+    <!-- Bucket 01 -->
+    <rect x="220" y="0" width="212" height="56" rx="8" fill="#f0fdf4" stroke="#22c55e" stroke-width="1.2"/>
+    <text x="232" y="20" class="font label-bold" fill="#15803d">桶 01（共 3 行 → 区间 [2..4]）</text>
+    <text x="232" y="42" class="mono small">T0 起始偏移=2 · T1 起始偏移=4</text>
+
+    <!-- Bucket 10 -->
+    <rect x="446" y="0" width="206" height="56" rx="8" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.2"/>
+    <text x="458" y="20" class="font label-bold" fill="#b45309">桶 10（共 1 行 → 区间 [5..5]）</text>
+    <text x="458" y="42" class="mono small">T0 无数据     · T1 起始偏移=5</text>
+
+    <!-- Bucket 11 -->
+    <rect x="666" y="0" width="206" height="56" rx="8" fill="#faf5ff" stroke="#a855f7" stroke-width="1.2"/>
+    <text x="678" y="20" class="font label-bold" fill="#7e22ce">桶 11（共 2 行 → 区间 [6..7]）</text>
+    <text x="678" y="42" class="mono small">T0 起始偏移=6 · T1 起始偏移=7</text>
+  </g>
+
+  <!-- Arrow 2 -> 3 -->
+  <line x1="480" y1="356" x2="480" y2="378" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- ==================== STEP 3 ==================== -->
+  <rect x="24" y="384" width="912" height="154" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.2"/>
+  <circle cx="46" cy="407" r="12" fill="#2563eb"/>
+  <text x="46" y="412" text-anchor="middle" class="font step-num">3</text>
+  <text x="68" y="412" class="font step-title">Pass 1b：零锁散射写回（Lock-Free Scatter + SWWC 64B 写合并缓冲）—— 并行落座连续数组</text>
+
+  <!-- SWWC Note Banner -->
+  <rect x="44" y="426" width="872" height="28" rx="6" fill="#eef2ff" stroke="#818cf8" stroke-dasharray="4 3"/>
+  <text x="480" y="444" text-anchor="middle" class="font small" fill="#3730a3">工程加速：写回前先写入 L1 Cache 内的 64 字节软件写合并缓冲（SWWC），每桶凑满整条 Cache Line 再用非临时存储指令一次刷回内存</text>
+
+  <!-- Final Contiguous Output Array -->
+  <g transform="translate(44, 466)">
+    <!-- Index 0 -->
+    <rect x="0" y="0" width="102" height="44" rx="6" fill="#dbeafe" stroke="#3b82f6" stroke-width="1.5"/>
+    <text x="51" y="18" text-anchor="middle" class="mono cell-txt">[0] K4 (00)</text>
+    <text x="51" y="35" text-anchor="middle" class="font small" fill="#1d4ed8">T0 写入</text>
+    <!-- Index 1 -->
+    <rect x="110" y="0" width="102" height="44" rx="6" fill="#dbeafe" stroke="#3b82f6" stroke-width="1.5"/>
+    <text x="161" y="18" text-anchor="middle" class="mono cell-txt">[1] K6 (00)</text>
+    <text x="161" y="35" text-anchor="middle" class="font small" fill="#0f766e">T1 写入</text>
+    <!-- Index 2 -->
+    <rect x="220" y="0" width="102" height="44" rx="6" fill="#dcfce7" stroke="#22c55e" stroke-width="1.5"/>
+    <text x="271" y="18" text-anchor="middle" class="mono cell-txt">[2] K1 (01)</text>
+    <text x="271" y="35" text-anchor="middle" class="font small" fill="#1d4ed8">T0 写入</text>
+    <!-- Index 3 -->
+    <rect x="330" y="0" width="102" height="44" rx="6" fill="#dcfce7" stroke="#22c55e" stroke-width="1.5"/>
+    <text x="381" y="18" text-anchor="middle" class="mono cell-txt">[3] K3 (01)</text>
+    <text x="381" y="35" text-anchor="middle" class="font small" fill="#1d4ed8">T0 写入</text>
+    <!-- Index 4 -->
+    <rect x="440" y="0" width="102" height="44" rx="6" fill="#dcfce7" stroke="#22c55e" stroke-width="1.5"/>
+    <text x="491" y="18" text-anchor="middle" class="mono cell-txt">[4] K8 (01)</text>
+    <text x="491" y="35" text-anchor="middle" class="font small" fill="#0f766e">T1 写入</text>
+    <!-- Index 5 -->
+    <rect x="550" y="0" width="102" height="44" rx="6" fill="#fef3c7" stroke="#f59e0b" stroke-width="1.5"/>
+    <text x="601" y="18" text-anchor="middle" class="mono cell-txt">[5] K5 (10)</text>
+    <text x="601" y="35" text-anchor="middle" class="font small" fill="#0f766e">T1 写入</text>
+    <!-- Index 6 -->
+    <rect x="660" y="0" width="102" height="44" rx="6" fill="#f3e8ff" stroke="#a855f7" stroke-width="1.5"/>
+    <text x="711" y="18" text-anchor="middle" class="mono cell-txt">[6] K2 (11)</text>
+    <text x="711" y="35" text-anchor="middle" class="font small" fill="#1d4ed8">T0 写入</text>
+    <!-- Index 7 -->
+    <rect x="770" y="0" width="102" height="44" rx="6" fill="#f3e8ff" stroke="#a855f7" stroke-width="1.5"/>
+    <text x="821" y="18" text-anchor="middle" class="mono cell-txt">[7] K7 (11)</text>
+    <text x="821" y="35" text-anchor="middle" class="font small" fill="#0f766e">T1 写入</text>
+  </g>
+  <text x="480" y="528" text-anchor="middle" class="font small" fill="#475569">最终结果：相同桶号连续紧挨，每桶缩小至 L2 Cache 容量内（~250 KB），Build 与 Probe 对齐切分后即可逐桶全速探测</text>
+</svg>
