@@ -10,7 +10,40 @@
 
 ---
 
-## 6.1 同样一条 SQL，为什么换个执行顺序速度能差一万倍？
+## 6.1 从一条 SQL 文本到“计划树”：优化器到底在优化什么？
+
+### 6.1.1 先立住地基：SQL 文本 → AST → 逻辑计划树 → 物理计划树
+
+在聊“谓词下推”和“上百亿种连接顺序”之前，很多初学者脑子里有一个很朴素的疑问：**“SQL 明明只是一段英文字符串，优化器怎么突然就在上面做‘树节点下推’和‘算子替换’了？”**
+
+拿一条 2 表分析查询举例，看看一条 SQL 在走进执行引擎前经历的四次变身：
+
+```sql
+SELECT u.city, SUM(o.amount)
+FROM orders o JOIN users u ON o.user_id = u.id
+WHERE o.status = 'PAID'
+GROUP BY u.city;
+```
+
+1. **Parser（语法解析）→ AST（抽象语法树）**：检查语法拼写，把纯文本拆成结构化的语法节点（`SelectStmt`、`JoinClause`、`WhereExpr`），此时还不知道 `orders` 表存不存在。
+2. **Binder / Analyzer（语义绑定）→ 绑定后的树**：查询元数据目录（Catalog），校验表和列是否真实存在、把 `o.amount` 绑定为具体列 ID 与数据类型（`DECIMAL`），同时完成列权限校验。
+3. **Logical Plan（逻辑计划树——只说“做什么”，不说“怎么干”）**：翻译成一棵**关系代数算子树**（从下往上读数据流），比如只写 `LogicalJoin` 和 `LogicalAgg`，还不关心具体用 Hash 还是 Sort-Merge：
+4. **Physical Plan（物理计划树——精确拍板“怎么干”）**：优化器给每个逻辑节点挑定具体算法与分布式通信方式，最终交付执行引擎：
+
+```text
+【逻辑计划树（只描述数学语义）】                  【优化后的物理计划树（具体落地方案）】
+      LogicalAgg(GROUP BY u.city)                   HashAgg(Two-Level, u.city)
+                 │                                              │
+        LogicalFilter(o.status='PAID')              HashJoin(Build: users, Probe: orders)
+                 │                                    ┌─────────┴──────────┐
+     LogicalJoin(o.user_id = u.id)           Exchange(Broadcast)      ColumnarScan(orders)
+       ┌─────────┴─────────┐                          │               + Filter(status='PAID')  ← 谓词已下推!
+LogicalScan(orders)  LogicalScan(users)     ColumnarScan(users)       + 仅读3列(user_id,amount,status) ← 列已裁剪!
+```
+
+看懂左右这两棵树的对照，整章的脉络就一清二楚了：**查询优化器干的活，就是把左边这棵照字面直译的“笨拙逻辑树”，一步步变形、瘦身并落地成右边这棵飞快且省资源的“最优物理树”！**
+
+### 6.1.2 同样一条 SQL，为什么换个执行顺序速度能差一万倍？
 
 想象你在手机导航里输了 **10 个途经点**，让它规划一条总耗时最短的路线。每多加一个点，排列组合就翻着跟头往上飙——数据库做多表连接（Join Ordering）面临的是完全一样、甚至更残酷的 **NP-Hard 搜索空间爆炸**。
 

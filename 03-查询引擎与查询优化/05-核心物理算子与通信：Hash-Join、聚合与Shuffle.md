@@ -335,9 +335,32 @@ flowchart LR
 
 单机算子全优化好了，现在把镜头拉远到多台机器组成的分布式集群。跨节点倒腾数据有两道关：一道是**集群内部节点之间怎么 Shuffle**，另一道是**算完的大结果集怎么交给客户端**。
 
-### 5.4.1 四种分布式 Join，网络流量能差出两个数量级
+### 5.4.1 先看懂 Exchange：两张表散在不同机器上，怎么凑到一起配对？
 
-集群里跨节点重分布统一靠 **Exchange 算子（Sender + Receiver）**。拿一个 **16 节点（$N = 16$）** 集群跑 `orders ⋈ dim_table` 算笔硬账（事实表 $|R| = 100\text{ GB}$，维表 $|S|$ 随场景变化）：
+在单机上，两张表都在同一块内存里，直接建哈希表探测就行；可到了 3 台机器组成的分布式集群里，数据是分片存放的——比如 `orders` 表按 `order_id` 分片，`users` 表按 `user_id` 分片：
+- `user_id = 42` 的订单可能躺在 **Node 1**，
+- 而 `user_id = 42` 的用户资料却躺在 **Node 3**！
+
+两台机器老死不相往来，怎么完成 `orders JOIN users ON orders.user_id = users.id`？这就必须请出分布式查询的“跨机快递员”——**`Exchange` 算子（由上游 `Sender` 和下游 `Receiver` 组成）**：
+
+```text
+【Hash Shuffle 快递分拣示例：3 台机器按 hash(user_id) % 3 重新凑对】
+上游扫描阶段（数据各在各家）：
+  Node 1 扫到：orders(uid=42, amt=100), orders(uid=7, amt=50)
+  Node 3 扫到：users(uid=42, "Alice"),  users(uid=7, "Bob")
+
+Exchange Sender 按同一套规则 hash(user_id) % 3 分拣发包：
+  - 假设 hash(42) % 3 == 0 → 不管来自哪张表、哪台机器，全部发给 Node 0 的 Receiver！
+  - 假设 hash(7)  % 3 == 1 → 不管来自哪张表、哪台机器，全部发给 Node 1 的 Receiver！
+
+下游本地执行阶段（相同 Key 已经齐聚同一台机器！）：
+  Node 0 的本地 HashJoin 收到 orders(42) 和 users(42) → 直接在本机内存完成配对！
+  Node 1 的本地 HashJoin 收到 orders(7)  和 users(7)  → 直接在本机内存完成配对！
+```
+
+理解了“**跨机关联的本质，就是用 `Exchange` 让拥有相同连接键的行在某台机器上见面**”，再看四种分布式 Join 策略的区别就豁然开朗——它们无非是在回答：**“到底让谁动身去见谁，路上搬的字节最少？”**
+
+拿一个 **16 节点（$N = 16$）** 集群跑 `orders ⋈ dim_table` 算笔硬账（事实表 $|R| = 100\text{ GB}$，维表 $|S|$ 随场景变化）：
 
 | 分布式 Join 策略 | 通信方式 | 总跨节点网络流量估算 | 典型算账示例（$N = 16, |R| = 100\text{ GB}$） | 最佳适用边界 |
 | --- | --- | --- | --- | --- |
