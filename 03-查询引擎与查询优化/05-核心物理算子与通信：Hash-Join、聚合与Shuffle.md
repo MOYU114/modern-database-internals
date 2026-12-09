@@ -176,17 +176,83 @@ sequenceDiagram
 
 ---
 
-## 5.3 几千万个分组键把内存撑爆怎么办？Two-Level 聚合与优雅溢写（Spill）
+## 5.3 聚合算子（Aggregation）是怎么实现的？从基础状态机到高基数溢写
 
-离开 Join，我们迎面撞上第二座大山——**Hash Aggregation（`GROUP BY`）**。它最让人头疼的不是算法复杂，而是**分组基数（NDV）的贫富差距太离谱**：上一条 SQL 是 `GROUP BY gender`（总共才 2 组），下一条就是 `GROUP BY user_id, session_id`（几亿个分组，瞬间撑爆内存）。
+离开 Join，我们迎面撞上分析查询里的第二大核心算子——**聚合（`GROUP BY`）**。在谈高基数优化和落盘溢写之前，必须先把地基打牢：**数据库到底是怎么把几亿行原始数据“折叠”成每个分组的 `COUNT`、`SUM`、`AVG` 的？**
 
-### 5.3.1 两阶段聚合与“不划算就直通”
+### 5.3.1 两条基本实现路线：排序聚合（Sort）vs 哈希聚合（Hash）
 
-分布式做 `SELECT k, SUM(v) FROM t GROUP BY k` 时，标准动作是**两阶段聚合**：先在各节点做 **Local Partial Agg** 把本地相同的 `k` 压成中间态（如 `AVG` 拆成 `(sum, count)`），低基数下能把跨网流量砍掉 100～10,000 倍；再按 `hash(k)` 做 **Hash Shuffle + Global Final Agg** 收口。
+给一堆无序订单按 `user_tier` 分组统计，数据库底层只有两条基本路线：
+
+1. **排序聚合（Sort-Based / Stream Aggregation）**：
+   - 思路非常朴素：**先把数据按分组键 `user_tier` 排好序**，相同的键自然就挨在了一起。
+   - 随后只需从头到尾扫一遍，内存里永远只维护**当前这 1 组**的状态；一旦发现下一行的 `user_tier` 变了，立刻把上一组的结果吐给下游，清空状态开始算下一组！
+   - **最大亮点**：如果输入本身已经按 `GROUP BY` 键有序（例如刚好走完主键/B+Tree 索引，或 ClickHouse 开启 `optimize_aggregation_in_order`），排序聚合只需 **$O(1)$ 常量内存**且能流式输出，完全不用等全表扫完。但如果输入无序，就得先付出 $O(N \log N)$ 的外排代价。
+2. **哈希聚合（Hash-Based Aggregation）——现代 OLAP 的绝对主力**：
+   - 不排序，直接开一张哈希表：**键（Key）是分组列的值（如 `VIP`、`STD`），值（Value）是该分组对应的聚合状态槽（Payload State）**。
+   - 扫到每一行只需 $O(1)$ 算一次哈希找到对应槽位，就地累加；全表扫完后遍历整张哈希表输出所有分组（因此 Hash Agg 是一个典型的 **Pipeline Breaker**，必须吃完全部输入才能输出结果）。
+
+| 对比维度 | 排序聚合（Sort-Based Agg） | 哈希聚合（Hash-Based Agg） |
+| --- | --- | --- |
+| **输入无序时的时间复杂度** | $O(N \log N)$（需先排序） | **$O(N)$**（均摊单遍扫描） |
+| **输入已按分组键有序时** | **极优**：$O(N)$ 流式执行、**$O(1)$ 内存** | 仍需建哈希表（浪费已有有序性） |
+| **内存占用特征** | 顺序流式极省内存（或外排归并可控） | 与**不同分组数（NDV）**成正比 |
+| **输出是否有序** | 天然按 `GROUP BY` 键有序（顺便满足后续 `ORDER BY`） | 无序 |
+| **典型适用场景** | 已有排序键/索引覆盖、`ORDER BY` 与 `GROUP BY` 同键 | 绝大多数无序分析表 `GROUP BY` 查询 |
+
+### 5.3.2 聚合算子的心脏：四阶段状态机与向量化批量更新
+
+不管走排序还是哈希，真正负责算数的并不是算子外壳，而是每个聚合函数实现的**四阶段状态机接口**——看懂它，你就能瞬间理解为什么 `AVG` 不能直接“对平均数再求平均”，也能看懂为什么分布式两阶段聚合与 ClickHouse 的 `avgState / avgMerge` 能无缝工作：
+
+| 聚合函数 | 槽位中实际保存的中间状态（State） | `init()` 初始化 | `update(state, val)` 单行吸收 | `merge(s1, s2)` 跨线程/节点合并 | `finalize(state)` 输出终值 |
+| --- | --- | --- | --- | --- | --- |
+| `COUNT(x)` | `int64 cnt` | `cnt = 0` | `if (x != NULL) cnt++` | `s1.cnt += s2.cnt` | 返回 `cnt` |
+| `SUM(x)` | `int64 sum` | `sum = 0` | `sum += x` | `s1.sum += s2.sum` | 返回 `sum` |
+| **`AVG(x)`** | **`{ double sum; int64 cnt; }`** | `sum=0, cnt=0` | `sum += x; cnt++` | **`s1.sum+=s2.sum; s1.cnt+=s2.cnt`** | **返回 `sum / cnt`** |
+| `MAX(x)` | `T max_val` | $-\infty$ | `max_val = max(max_val, x)` | `max(s1, s2)` | 返回 `max_val` |
+| `COUNT(DISTINCT x)` | 精确 HashSet 或 12 KB **HyperLogLog** | 空集合 / 全 0 桶 | 插入集合 / 更新桶号 | 集合求并 / **逐桶取 `max`** | 集合大小 / HLL 估值 |
+
+用一条具体查询和 4 行数据，把单机**向量化哈希聚合**的真实执行步骤手把手走一遍：
+
+```sql
+SELECT user_tier, COUNT(*) AS cnt, AVG(amount) AS avg_amt
+FROM orders
+GROUP BY user_tier;
+```
+
+假设当前这一批 `DataChunk` 来了 4 行：`(VIP, 100)`、`(STD, 50)`、`(VIP, 200)`、`(VIP, 300)`。现代向量化引擎（DuckDB、Velox、ClickHouse）绝不是逐行查 2 次哈希表，而是按**“批量定位指针 + 连续状态槽更新”**三步走完：
+
+```text
+第 1 步（批量算哈希并定位状态槽指针，整批只查 1 次哈希表！）：
+  - 一次性算出 4 行的 hash(user_tier)，探测开放寻址哈希表：
+    * row 0 ("VIP")：未找到 → 新分配状态槽 S0，调用 init() 置零 {cnt=0, sum=0, avg_cnt=0}
+    * row 1 ("STD")：未找到 → 新分配状态槽 S1，调用 init() 置零 {cnt=0, sum=0, avg_cnt=0}
+    * row 2 ("VIP")：命中！直接复用指针 S0
+    * row 3 ("VIP")：命中！直接复用指针 S0
+  - 产出本批指针数组：state_ptrs = [ S0, S1, S0, S0 ]
+
+第 2 步（按聚合函数逐列紧密循环更新状态，同一组的多状态紧挨在同一条 Cache Line 里）：
+  - 更新 COUNT(*) 状态偏移 +0 B：依次对 state_ptrs[0..3] 的 cnt++  → S0.cnt=3, S1.cnt=1
+  - 更新 AVG(amount) 状态偏移 +8 B：依次把 amount[0..3] 累加进 sum/avg_cnt
+                                   → S0={sum:600, avg_cnt:3}, S1={sum:50, avg_cnt:1}
+
+第 3 步（全部输入扫完后，调用 finalize() 吐出最终列）：
+  - S0 ("VIP") → cnt = 3, avg_amt = 600 / 3 = 200.0
+  - S1 ("STD") → cnt = 1, avg_amt =  50 / 1 =  50.0
+```
+
+> **为什么把 `COUNT(*)` 和 `AVG(amount)` 的状态打包放进同一个行式状态槽（Payload Row）里？**
+> 看似在列式引擎里又“倒退回行存”，实则是绝妙的缓存设计：一次哈希探测拿到 `S0` 指针后，同一个分组的 3～5 个聚合状态字段全落在**同一条 64 字节 Cache Line** 中，更新所有聚合函数只需一次指针定位，免去了为每个聚合函数各建一张哈希表的成倍开销。
+
+单机低基数下，上面这三步跑得飞快；但一旦进入**分布式集群**或撞上**分组基数（NDV）的极端贫富差距**（上一条 SQL 是 `GROUP BY gender` 总共 2 组，下一条就是 `GROUP BY user_id, session_id` 几亿组），单张普通哈希表就会瞬间崩溃——这就引出了现代引擎必配的三重工程护城河。
+
+### 5.3.3 分布式两阶段聚合与“不划算就直通”
+
+有了上面的 `merge(s1, s2)` 接口，分布式 `GROUP BY` 就能顺理成章地拆成**两阶段聚合**：先在各节点本地做 **Local Partial Agg**，把本地相同的键全部压成中间状态（例如 `AVG` 传的是 `{sum, cnt}` 结构体而不是平均数！），低基数下能把跨网流量砍掉 100～10,000 倍；再按 `hash(k)` 做 **Hash Shuffle**，由下游执行 **Global Final Agg**（调用 `merge()` 合并状态 + `finalize()` 算出终值）。
 
 **但遇到 `GROUP BY order_uuid` 这种几乎行行唯一的键，本地预聚合反而成了累赘**——压根压缩不了几行，还白烧内存建巨表。因此 StarRocks、Doris 做了**自适应流式预聚合（Streaming Pre-Aggregation）**：实时抽样本地压缩率，一旦发现“输入行数 / 分组数”跌破阈值（如 `< 1.5`），立刻收手停插新 Key，把后续数据块直接直通（Pass-Through）发往 Shuffle。
 
-### 5.3.2 高基数利器：Two-Level Hash Table（一石三鸟）
+### 5.3.4 高基数利器：Two-Level Hash Table（一石三鸟）
 
 单机扛几百万到几千万分组时，ClickHouse 和 DuckDB 都偏爱 **两级哈希表（Two-Level Hash Table）**：
 - 起步时每个线程只用极轻的**单级哈希表**，低基数查询零额外开销；
@@ -200,7 +266,7 @@ sequenceDiagram
 | **中高基数** | $10^5 \sim 10^7$ | Two-Level Hash Table（256 桶）+ 无锁按桶合并 | 避免巨型整表 Rehash 峰值，多核并行合并零锁冲突 |
 | **超高基数 / 内存受限** | $>10^7$ 或超 `query_mem_limit` | 自适应流式直通 + 按哈希分区 Spill-to-Disk | 避免无效本地预聚合，彻底杜绝单条大查询触发 OOM |
 
-### 5.3.3 内存真不够了怎么办？Graceful Spill-to-Disk 优雅溢写
+### 5.3.5 内存真不够了怎么办？Graceful Spill-to-Disk 优雅溢写
 
 如果聚合状态实在太大、即将撞破 `query_mem_limit`，早期内存数据库只能两手一摊直接 OOM 报错。现代 DuckDB、StarRocks、Doris、ClickHouse 全部配上了**外存分区溢写（Spill-to-Disk）**，像“桌子堆不下就把归类好的文件夹先装箱放进储藏室，最后每次只抱一箱上桌整理”：
 
