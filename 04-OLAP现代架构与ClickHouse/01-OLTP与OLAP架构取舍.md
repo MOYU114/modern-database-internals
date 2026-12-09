@@ -140,6 +140,15 @@ RocksDB / LevelDB 更多是底层存储引擎，不以复杂 SQL 执行器为核
 
 ClickHouse 的执行优势和其存储布局强绑定：列裁剪、压缩、批量读取和流水线执行 (pipeline execution) 互相配合，使它在扫描型负载上明显占优。
 
+### 1.5.4 聚合与关联的路径分野：为什么 OLTP 依赖索引，而 OLAP 依赖哈希？
+
+执行引擎的差异在 `GROUP BY` 聚合与多表 `JOIN` 上体现得最彻底：
+
+- **OLTP 的主路径是“靠索引避开大计算”**：高并发在线业务承受不起单条 SQL 占用几百 MB 内存和全表阻塞，因此聚合优先依赖 B+Tree 覆盖索引做小范围扫描 + 极轻的流式排序聚合（或直接在写入事务中维护计数列/汇总表），关联则以索引嵌套循环连接（Index Nested Loop Join）为主。
+- **OLAP 的主路径是“靠向量化哈希吞下亿行无序数据”**：分析查询维度随时变化，无法预建全套二级索引，因此必须依赖列裁剪、向量化 **Hash Join** 与 **Hash Aggregation**（配合两阶段预聚合、Two-Level Hash Table 与 Spill-to-Disk），把海量扫描的高降维计算压缩到 CPU 缓存与内存带宽的物理极限。
+
+关于 Hash Join、哈希聚合的底层状态机、OLTP 与 OLAP 聚合的逐项对比及生产选型指南，可结合 [第 3 部分第 5 章：核心物理算子与通信](../03-查询引擎与查询优化/05-核心物理算子与通信：Hash-Join、聚合与Shuffle.md) 深入对照。
+
 ## 1.6 四个维度的总表
 
 | 维度 | MySQL（InnoDB） | RocksDB / LevelDB | ClickHouse |
