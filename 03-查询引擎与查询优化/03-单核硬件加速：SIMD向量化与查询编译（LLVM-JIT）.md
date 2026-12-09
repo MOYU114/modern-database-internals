@@ -28,6 +28,8 @@
 
 把硬件抽象剥掉，其实只看一件事——**运算发生在两个寄存器的“相同下标”，还是同一个寄存器的“不同下标”**：
 
+![一眼分清垂直 SIMD 与水平 SIMD 寄存器车道](../assets/diagrams/simd-vertical-vs-horizontal.svg)
+
 - **问题 A：给 4 行订单同时判断 `amount > 100`，怎么算？**
   把 4 行的 `amount` 装进寄存器 A，把常量 `100` 复制 4 份装进寄存器 B。**下标 `0` 只和下标 `0` 比，下标 `1` 只和下标 `1` 比……通道之间绝不串门**：
 
@@ -149,6 +151,8 @@ size_t simd_filter_avx2(const int32_t* status, const int32_t* amount,
 用一个画面记住两者的差别：
 - **CPU SIMD** 像 **1 辆能装 8 个集装箱的大卡车**：只有一个司机（1 个线程），司机必须自己操心把 8 个箱子码齐、处理装不满的零头。
 - **GPU SIMT** 像 **32 辆编队行驶的小车（NVIDIA CUDA 称为 Warp；AMD 为 64 辆 Wavefront）**：硬件只配 1 名领航员统一发号施令（共享指令发射器 PC），但每辆车有自己的油箱和仪表盘（独立标量寄存器 + 执行掩码 Active Mask）。开发者只需写“**1 辆车怎么开**”的普通标量代码，硬件自动把 32 辆车锁步拉齐一起跑。
+
+![GPU SIMT 束分化与 PCIe 传输墙全景](../assets/diagrams/gpu-simt-warp-divergence.svg)
 
 | 优化视角 | CPU SIMD（AVX2 / AVX-512） | GPU SIMT（CUDA 32 线程 Warp） | 底层完全同源的优化法则 |
 | --- | --- | --- | --- |

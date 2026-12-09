@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 510" width="960" height="510">
+  <defs>
+    <style>
+      .font { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif; }
+      .mono { font-family: "SFMono-Regular", Menlo, Monaco, Consolas, monospace; }
+      .title { font-size: 18px; font-weight: 700; fill: #0f172a; }
+      .subtitle { font-size: 12.5px; fill: #475569; }
+      .sec-title { font-size: 14px; font-weight: 700; fill: #0f172a; }
+      .tag { font-size: 11.5px; font-weight: 700; fill: #ffffff; }
+      .box-title { font-size: 12px; font-weight: 700; fill: #0f172a; }
+      .small { font-size: 11px; fill: #334155; }
+      .muted { font-size: 10.5px; fill: #64748b; }
+    </style>
+    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="960" height="510" rx="14" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+  <text x="28" y="34" class="font title">GPU SIMT 束分化（Warp Divergence）与 PCIe 传输墙全景</text>
+  <text x="28" y="54" class="font subtitle">1 个 Warp 含 32 线程锁步执行（共享指令发射器 PC）：分支分化会让吞吐腰斩，而主机到显存的 PCIe 带宽更是主瓶颈</text>
+
+  <!-- ==================== TOP LEFT: WARP DIVERGENCE ==================== -->
+  <rect x="24" y="74" width="448" height="286" rx="10" fill="#fef2f2" stroke="#fca5a5" stroke-width="1.4"/>
+  <rect x="38" y="86" width="136" height="22" rx="5" fill="#dc2626"/>
+  <text x="106" y="101" text-anchor="middle" class="font tag">束分化 · 吞吐腰斩</text>
+  <text x="184" y="102" class="font sec-title">Warp 遇 if / else 分支串行化</text>
+
+  <text x="38" y="128" class="mono small">if (amount &gt; 100) do_A(); else do_B();</text>
+
+  <!-- Pass 1 -->
+  <text x="38" y="156" class="font box-title" fill="#15803d">第 1 趟：执行 if 分支 do_A()（右半车队原地空转等待）</text>
+  <g transform="translate(38, 166)">
+    <rect x="0" y="0" width="46" height="32" rx="4" fill="#dcfce7" stroke="#22c55e" stroke-width="1.5"/>
+    <text x="23" y="20" text-anchor="middle" class="mono small">T0</text>
+    <rect x="52" y="0" width="46" height="32" rx="4" fill="#e2e8f0" stroke="#94a3b8" stroke-dasharray="3 2"/>
+    <text x="75" y="20" text-anchor="middle" class="mono muted">T1 休</text>
+    <rect x="104" y="0" width="46" height="32" rx="4" fill="#dcfce7" stroke="#22c55e" stroke-width="1.5"/>
+    <text x="127" y="20" text-anchor="middle" class="mono small">T2</text>
+    <rect x="156" y="0" width="46" height="32" rx="4" fill="#dcfce7" stroke="#22c55e" stroke-width="1.5"/>
+    <text x="179" y="20" text-anchor="middle" class="mono small">T3</text>
+    <rect x="208" y="0" width="46" height="32" rx="4" fill="#e2e8f0" stroke="#94a3b8" stroke-dasharray="3 2"/>
+    <text x="231" y="20" text-anchor="middle" class="mono muted">T4 休</text>
+    <rect x="260" y="0" width="46" height="32" rx="4" fill="#e2e8f0" stroke="#94a3b8" stroke-dasharray="3 2"/>
+    <text x="283" y="20" text-anchor="middle" class="mono muted">T5 休</text>
+    <rect x="312" y="0" width="46" height="32" rx="4" fill="#dcfce7" stroke="#22c55e" stroke-width="1.5"/>
+    <text x="335" y="20" text-anchor="middle" class="mono small">T6</text>
+    <rect x="364" y="0" width="56" height="32" rx="4" fill="#e2e8f0" stroke="#94a3b8" stroke-dasharray="3 2"/>
+    <text x="392" y="20" text-anchor="middle" class="mono muted">..T31</text>
+  </g>
+
+  <!-- Pass 2 -->
+  <text x="38" y="226" class="font box-title" fill="#b45309">第 2 趟：执行 else 分支 do_B()（左半车队原地空转等待）</text>
+  <g transform="translate(38, 236)">
+    <rect x="0" y="0" width="46" height="32" rx="4" fill="#e2e8f0" stroke="#94a3b8" stroke-dasharray="3 2"/>
+    <text x="23" y="20" text-anchor="middle" class="mono muted">T0 休</text>
+    <rect x="52" y="0" width="46" height="32" rx="4" fill="#fef3c7" stroke="#f59e0b" stroke-width="1.5"/>
+    <text x="75" y="20" text-anchor="middle" class="mono small">T1</text>
+    <rect x="104" y="0" width="46" height="32" rx="4" fill="#e2e8f0" stroke="#94a3b8" stroke-dasharray="3 2"/>
+    <text x="127" y="20" text-anchor="middle" class="mono muted">T2 休</text>
+    <rect x="156" y="0" width="46" height="32" rx="4" fill="#e2e8f0" stroke="#94a3b8" stroke-dasharray="3 2"/>
+    <text x="179" y="20" text-anchor="middle" class="mono muted">T3 休</text>
+    <rect x="208" y="0" width="46" height="32" rx="4" fill="#fef3c7" stroke="#f59e0b" stroke-width="1.5"/>
+    <text x="231" y="20" text-anchor="middle" class="mono small">T4</text>
+    <rect x="260" y="0" width="46" height="32" rx="4" fill="#fef3c7" stroke="#f59e0b" stroke-width="1.5"/>
+    <text x="283" y="20" text-anchor="middle" class="mono small">T5</text>
+    <rect x="312" y="0" width="46" height="32" rx="4" fill="#e2e8f0" stroke="#94a3b8" stroke-dasharray="3 2"/>
+    <text x="335" y="20" text-anchor="middle" class="mono muted">T6 休</text>
+    <rect x="364" y="0" width="56" height="32" rx="4" fill="#fef3c7" stroke="#f59e0b" stroke-width="1.5"/>
+    <text x="392" y="20" text-anchor="middle" class="mono small">..T31</text>
+  </g>
+
+  <rect x="38" y="286" width="420" height="58" rx="7" fill="#ffffff" stroke="#fecaca"/>
+  <text x="50" y="307" class="font box-title" fill="#b91c1c">代价与解法：</text>
+  <text x="50" y="325" class="font small">• 硬件必须把两条分支串行跑完，有效算力直接腰斩 50%</text>
+  <text x="50" y="340" class="font small">• 解法：改写为无分支掩码运算，或预先按过滤列聚簇排序</text>
+
+  <!-- ==================== TOP RIGHT: WARP SHUFFLE ==================== -->
+  <rect x="488" y="74" width="448" height="286" rx="10" fill="#ecfdf5" stroke="#6ee7b7" stroke-width="1.4"/>
+  <rect x="502" y="86" width="144" height="22" rx="5" fill="#059669"/>
+  <text x="574" y="101" text-anchor="middle" class="font tag">Warp Shuffle 归约</text>
+  <text x="656" y="102" class="font sec-title">寄存器直传，5 步折完 32 路求和</text>
+
+  <text x="502" y="128" class="mono small">val += __shfl_down_sync(0xFFFFFFFF, val, offset);</text>
+
+  <g transform="translate(502, 146)">
+    <rect x="0" y="0" width="420" height="34" rx="6" fill="#d1fae5" stroke="#059669"/>
+    <text x="210" y="21" text-anchor="middle" class="mono small">Step 1 (offset=16): lane[0..15] += lane[16..31]  (32 → 16)</text>
+
+    <rect x="28" y="42" width="364" height="32" rx="6" fill="#a7f3d0" stroke="#059669"/>
+    <text x="210" y="62" text-anchor="middle" class="mono small">Step 2 (offset=8):  lane[0..7]  += lane[8..15]   (16 → 8)</text>
+
+    <rect x="58" y="82" width="304" height="32" rx="6" fill="#6ee7b7" stroke="#047857"/>
+    <text x="210" y="102" text-anchor="middle" class="mono small">Step 3～5 (offset=4→2→1): 寄存器直传折叠至 lane[0]</text>
+  </g>
+
+  <rect x="502" y="286" width="420" height="58" rx="7" fill="#ffffff" stroke="#a7f3d0"/>
+  <text x="514" y="307" class="font box-title" fill="#047857">与 CPU 水平 SIMD 完全同源：</text>
+  <text x="514" y="325" class="font small">• 绕过共享内存，线程寄存器之间 1 周期直接抓隔壁数值</text>
+  <text x="514" y="340" class="font small">• 同为 GPU 数据库 SUM 与 AI Infra Softmax 的核心原语</text>
+
+  <!-- ==================== BOTTOM: PCIE WALL ==================== -->
+  <rect x="24" y="376" width="912" height="114" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.3"/>
+  <text x="40" y="400" class="font sec-title">为什么主流 OLAP 没全搬上 GPU？看一眼 100 倍落差的 PCIe 传输墙</text>
+
+  <g transform="translate(40, 414)">
+    <rect x="0" y="0" width="180" height="58" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+    <text x="90" y="24" text-anchor="middle" class="font box-title" fill="#1d4ed8">Host 主存 DRAM</text>
+    <text x="90" y="44" text-anchor="middle" class="mono small">~100–200 GB/s</text>
+
+    <line x1="184" y1="29" x2="424" y2="29" stroke="#dc2626" stroke-width="3.5" marker-end="url(#arr)"/>
+    <rect x="214" y="4" width="182" height="22" rx="5" fill="#fee2e2" stroke="#dc2626"/>
+    <text x="305" y="19" text-anchor="middle" class="font box-title" fill="#b91c1c">细吸管：PCIe Gen4 ~32 GB/s</text>
+    <text x="305" y="49" text-anchor="middle" class="font small" fill="#b91c1c">简单扫描搬运耗时吃光算力红利</text>
+
+    <rect x="432" y="0" width="210" height="58" rx="8" fill="#f3e8ff" stroke="#7c3aed" stroke-width="1.8"/>
+    <text x="537" y="24" text-anchor="middle" class="font box-title" fill="#6b21a8">GPU 显存 HBM3</text>
+    <text x="537" y="44" text-anchor="middle" class="mono box-title" fill="#7c3aed">2,000–3,350 GB/s (≈100x)</text>
+
+    <rect x="658" y="0" width="224" height="58" rx="8" fill="#ecfdf5" stroke="#059669"/>
+    <text x="770" y="22" text-anchor="middle" class="font box-title" fill="#047857">GPU 真正胜出的主场</text>
+    <text x="770" y="39" text-anchor="middle" class="font small">显存常驻热数据 + 高算力密计算</text>
+    <text x="770" y="53" text-anchor="middle" class="font small">（cuVS 向量检索 / cuDF Arrow 管道）</text>
+  </g>
+</svg>

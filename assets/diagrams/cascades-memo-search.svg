@@ -1,0 +1,131 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540">
+  <defs>
+    <style>
+      .font { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif; }
+      .mono { font-family: "SFMono-Regular", Menlo, Monaco, Consolas, monospace; }
+      .title { font-size: 18px; font-weight: 700; fill: #0f172a; }
+      .subtitle { font-size: 12.5px; fill: #475569; }
+      .sec-title { font-size: 14px; font-weight: 700; fill: #0f172a; }
+      .tag { font-size: 11.5px; font-weight: 700; fill: #ffffff; }
+      .box-title { font-size: 12px; font-weight: 700; fill: #0f172a; }
+      .small { font-size: 11px; fill: #334155; }
+      .muted { font-size: 10.5px; fill: #64748b; }
+    </style>
+    <marker id="arr-b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arr-r" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="960" height="540" rx="14" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+  <text x="28" y="34" class="font title">Cascades 优化器内核：Memo 压缩图纸墙 + 分支定界剪枝 + Enforcer</text>
+  <text x="28" y="54" class="font subtitle">以 3 表连接 (A ⋈ B) ⋈ C 为例：7 个等价抽屉压缩上千计划，自顶向下边算代价边剪枝，物理属性不达标自动插 Enforcer</text>
+
+  <!-- ==================== LEFT: MEMO DAG ==================== -->
+  <rect x="24" y="72" width="494" height="446" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.4"/>
+  <rect x="38" y="84" width="128" height="22" rx="5" fill="#2563eb"/>
+  <text x="102" y="99" text-anchor="middle" class="font tag">Memo 等价抽屉墙</text>
+  <text x="176" y="100" class="font sec-title">卡片只指抽屉号，指数级压缩搜索空间</text>
+
+  <!-- G6 Root -->
+  <rect x="92" y="118" width="358" height="82" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.8"/>
+  <text x="108" y="138" class="font box-title" fill="#1d4ed8">Group G6（Root：{A, B, C} · Card = 1,200）</text>
+  <rect x="108" y="148" width="156" height="42" rx="5" fill="#ffffff" stroke="#3b82f6"/>
+  <text x="186" y="166" text-anchor="middle" class="mono small">Join(G3, G2)</text>
+  <text x="186" y="182" text-anchor="middle" class="font muted">逻辑：((A⋈B)⋈C)</text>
+  <rect x="278" y="148" width="156" height="42" rx="5" fill="#ffffff" stroke="#3b82f6"/>
+  <text x="356" y="166" text-anchor="middle" class="mono small">Join(G5, G1) ...</text>
+  <text x="356" y="182" text-anchor="middle" class="font muted">结合律衍生：((A⋈C)⋈B)</text>
+
+  <!-- Arrows from G6 to G3/G5 -->
+  <line x1="186" y1="200" x2="146" y2="238" stroke="#2563eb" stroke-width="1.6" marker-end="url(#arr-b)"/>
+  <line x1="356" y1="200" x2="390" y2="238" stroke="#2563eb" stroke-width="1.6" marker-end="url(#arr-b)"/>
+
+  <!-- Middle Row: G3, G4, G5 -->
+  <rect x="38" y="242" width="146" height="86" rx="8" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.4"/>
+  <text x="111" y="262" text-anchor="middle" class="font box-title" fill="#1d4ed8">G3 {A, B}</text>
+  <text x="111" y="279" text-anchor="middle" class="mono small">Join(G0, G1)</text>
+  <text x="111" y="295" text-anchor="middle" class="mono small">HashJoin(G0,G1)</text>
+  <text x="111" y="314" text-anchor="middle" class="font muted">Card = 8,000</text>
+
+  <rect x="198" y="242" width="146" height="86" rx="8" fill="#f1f5f9" stroke="#94a3b8" stroke-dasharray="4 3"/>
+  <text x="271" y="262" text-anchor="middle" class="font box-title" fill="#475569">G4 {B, C}</text>
+  <text x="271" y="279" text-anchor="middle" class="mono small">Join(G1, G2)</text>
+  <text x="271" y="295" text-anchor="middle" class="mono small">HashJoin(G1,G2)</text>
+  <text x="271" y="314" text-anchor="middle" class="font muted">Card = 45,000</text>
+
+  <rect x="358" y="242" width="146" height="86" rx="8" fill="#dcfce7" stroke="#16a34a" stroke-width="1.6"/>
+  <text x="431" y="262" text-anchor="middle" class="font box-title" fill="#15803d">G5 {A, C} ★优</text>
+  <text x="431" y="279" text-anchor="middle" class="mono small">Join(G0, G2)</text>
+  <text x="431" y="295" text-anchor="middle" class="mono small">HashJoin(G2,G0)</text>
+  <text x="431" y="314" text-anchor="middle" class="font small" fill="#047857">Card = 1,500 (极小!)</text>
+
+  <!-- Arrows to Leaf Groups -->
+  <line x1="88" y1="328" x2="88" y2="366" stroke="#2563eb" stroke-width="1.4" marker-end="url(#arr-b)"/>
+  <line x1="271" y1="328" x2="271" y2="366" stroke="#64748b" stroke-width="1.4" marker-end="url(#arr-b)"/>
+  <line x1="431" y1="328" x2="431" y2="366" stroke="#16a34a" stroke-width="1.4" marker-end="url(#arr-b)"/>
+
+  <!-- Leaf Row: G0, G1, G2 -->
+  <rect x="38" y="370" width="146" height="74" rx="8" fill="#ffffff" stroke="#64748b"/>
+  <text x="111" y="390" text-anchor="middle" class="font box-title">G0 {A}</text>
+  <text x="111" y="408" text-anchor="middle" class="mono small">SeqScan / IdxScan</text>
+  <text x="111" y="428" text-anchor="middle" class="font muted">Card = 10,000</text>
+
+  <rect x="198" y="370" width="146" height="74" rx="8" fill="#ffffff" stroke="#64748b"/>
+  <text x="271" y="390" text-anchor="middle" class="font box-title">G1 {B}</text>
+  <text x="271" y="408" text-anchor="middle" class="mono small">SeqScan(B)</text>
+  <text x="271" y="428" text-anchor="middle" class="font muted">Card = 50,000</text>
+
+  <rect x="358" y="370" width="146" height="74" rx="8" fill="#ffffff" stroke="#64748b"/>
+  <text x="431" y="390" text-anchor="middle" class="font box-title">G2 {C}</text>
+  <text x="431" y="408" text-anchor="middle" class="mono small">SeqScan(C)</text>
+  <text x="431" y="428" text-anchor="middle" class="font muted">Card = 2,000</text>
+
+  <text x="271" y="472" text-anchor="middle" class="font small" fill="#475569">每个 Group 缓存该子问题的“按物理属性分类的最优 Winner”</text>
+  <text x="271" y="492" text-anchor="middle" class="font small" fill="#1e40af">多个父抽屉共享同一个子抽屉，彻底避免重复优化相同子集</text>
+
+  <!-- ==================== RIGHT TOP: BRANCH AND BOUND ==================== -->
+  <rect x="534" y="72" width="402" height="218" rx="10" fill="#fef2f2" stroke="#fca5a5" stroke-width="1.4"/>
+  <rect x="548" y="84" width="150" height="22" rx="5" fill="#dc2626"/>
+  <text x="623" y="99" text-anchor="middle" class="font tag">分支定界 · 实时剪枝</text>
+  <text x="708" y="100" class="font sec-title">超过当前上界立刻砍树</text>
+
+  <g transform="translate(548, 120)">
+    <rect x="0" y="0" width="374" height="58" rx="7" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+    <text x="12" y="21" class="font box-title" fill="#15803d">路径 1：HashJoin(G5{A,C}, G1{B}) → 完整跑通</text>
+    <text x="12" y="42" class="mono small" fill="#065f46">总代价 = 1,200  ⇒  刷新全局上界 UpperBound = 1,200</text>
+
+    <rect x="0" y="72" width="374" height="76" rx="7" fill="#ffffff" stroke="#ef4444" stroke-width="1.5"/>
+    <text x="12" y="93" class="font box-title" fill="#b91c1c">路径 2：HashJoin(G4{B,C}, G0{A}) → 走到一半被砍！</text>
+    <text x="12" y="113" class="mono small">单单算完左子树 G4{B,C} 已花费 1,350 &gt; 1,200</text>
+    <text x="12" y="134" class="font small" fill="#dc2626">✂ 立刻剪枝！连右子树 G0 与顶层 Join 代价都不用算</text>
+  </g>
+
+  <!-- ==================== RIGHT BOTTOM: ENFORCER ==================== -->
+  <rect x="534" y="306" width="402" height="212" rx="10" fill="#faf5ff" stroke="#d8b4fe" stroke-width="1.4"/>
+  <rect x="548" y="318" width="150" height="22" rx="5" fill="#7c3aed"/>
+  <text x="623" y="333" text-anchor="middle" class="font tag">Enforcer · 属性强加</text>
+  <text x="708" y="334" class="font sec-title">两条路公平比价</text>
+
+  <text x="548" y="362" class="font small">父算子要求子抽屉满足：Required = Sort(k ASC) 或 HashDist(k)</text>
+
+  <g transform="translate(548, 376)">
+    <rect x="0" y="0" width="178" height="84" rx="7" fill="#ffffff" stroke="#9333ea"/>
+    <text x="89" y="22" text-anchor="middle" class="font box-title" fill="#6b21a8">方案 A：天然满足</text>
+    <text x="89" y="42" text-anchor="middle" class="mono small">IdxScan(A, k)</text>
+    <text x="89" y="60" text-anchor="middle" class="font small">自带排序，免 Sort</text>
+    <text x="89" y="76" text-anchor="middle" class="mono box-title" fill="#15803d">Cost = 130 ✓ 胜</text>
+
+    <text x="187" y="46" text-anchor="middle" class="font box-title" fill="#7c3aed">vs</text>
+
+    <rect x="196" y="0" width="178" height="84" rx="7" fill="#ffffff" stroke="#a855f7" stroke-dasharray="4 3"/>
+    <text x="285" y="22" text-anchor="middle" class="font box-title" fill="#6b21a8">方案 B：插 Enforcer</text>
+    <text x="285" y="42" text-anchor="middle" class="mono small">Sort + SeqScan(A)</text>
+    <text x="285" y="60" text-anchor="middle" class="font small">扫 100 + 强排 250</text>
+    <text x="285" y="76" text-anchor="middle" class="mono box-title" fill="#b91c1c">Cost = 350 × 败</text>
+  </g>
+
+  <text x="735" y="492" text-anchor="middle" class="font small" fill="#5b21b6">MPP 集群同理：Colocate 免 Exchange vs 最便宜扫描 + Exchange</text>
+</svg>

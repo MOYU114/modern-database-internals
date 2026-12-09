@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540">
+  <defs>
+    <style>
+      .font { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif; }
+      .mono { font-family: "SFMono-Regular", Menlo, Monaco, Consolas, monospace; }
+      .title { font-size: 18px; font-weight: 700; fill: #0f172a; }
+      .subtitle { font-size: 12.5px; fill: #475569; }
+      .sec-title { font-size: 14px; font-weight: 700; fill: #0f172a; }
+      .tag { font-size: 11.5px; font-weight: 700; fill: #ffffff; }
+      .box-title { font-size: 12px; font-weight: 700; fill: #0f172a; }
+      .small { font-size: 11px; fill: #334155; }
+      .muted { font-size: 10.5px; fill: #64748b; }
+    </style>
+    <marker id="arr-r" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/>
+    </marker>
+    <marker id="arr-g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669"/>
+    </marker>
+    <marker id="arr-b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="960" height="540" rx="14" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+  <text x="28" y="34" class="font title">索引查找与数据裁剪全景：B+Tree 二级回表 vs 覆盖索引 vs 列存 ZoneMap 裁剪</text>
+  <text x="28" y="54" class="font subtitle">OLTP 靠 B+Tree 精准少读行、靠覆盖索引消灭回表；OLAP 靠 ZoneMap / Bloom Filter 整块跳过无关数据</text>
+
+  <!-- ==================== LEFT: SECONDARY LOOKUP ==================== -->
+  <rect x="24" y="72" width="446" height="284" rx="10" fill="#fef2f2" stroke="#fca5a5" stroke-width="1.4"/>
+  <rect x="38" y="84" width="144" height="22" rx="5" fill="#dc2626"/>
+  <text x="110" y="99" text-anchor="middle" class="font tag">普通二级索引 · 需回表</text>
+  <text x="192" y="100" class="font sec-title">两次树下降 + 随机 IO 放大</text>
+
+  <!-- Tree 1: Secondary -->
+  <rect x="44" y="118" width="184" height="162" rx="8" fill="#ffffff" stroke="#ef4444" stroke-width="1.3"/>
+  <text x="136" y="138" text-anchor="middle" class="font box-title" fill="#b91c1c">二级索引 idx_email</text>
+  <rect x="76" y="148" width="120" height="26" rx="5" fill="#fee2e2" stroke="#f87171"/>
+  <text x="136" y="165" text-anchor="middle" class="mono small">Root / Branch</text>
+  <line x1="136" y1="174" x2="136" y2="196" stroke="#dc2626" stroke-width="1.5" marker-end="url(#arr-r)"/>
+  <rect x="56" y="200" width="160" height="66" rx="5" fill="#fff5f5" stroke="#ef4444"/>
+  <text x="136" y="218" text-anchor="middle" class="font small" fill="#b91c1c">叶子页仅存 (索引列, PK)</text>
+  <text x="136" y="237" text-anchor="middle" class="mono box-title">("a@x.com", id=42)</text>
+  <text x="136" y="255" text-anchor="middle" class="font muted">缺少 amount / status 列!</text>
+
+  <!-- Arrow 回表 -->
+  <line x1="228" y1="228" x2="266" y2="164" stroke="#dc2626" stroke-width="2" marker-end="url(#arr-r)"/>
+  <text x="247" y="214" text-anchor="middle" class="font small" fill="#b91c1c">回表</text>
+  <text x="247" y="228" text-anchor="middle" class="mono muted">id=42</text>
+
+  <!-- Tree 2: Clustered -->
+  <rect x="272" y="118" width="184" height="162" rx="8" fill="#ffffff" stroke="#ef4444" stroke-width="1.3"/>
+  <text x="364" y="138" text-anchor="middle" class="font box-title" fill="#b91c1c">聚簇索引 PRIMARY(id)</text>
+  <rect x="304" y="148" width="120" height="26" rx="5" fill="#fee2e2" stroke="#f87171"/>
+  <text x="364" y="165" text-anchor="middle" class="mono small">Root / Branch</text>
+  <line x1="364" y1="174" x2="364" y2="196" stroke="#dc2626" stroke-width="1.5" marker-end="url(#arr-r)"/>
+  <rect x="284" y="200" width="160" height="66" rx="5" fill="#fff5f5" stroke="#ef4444"/>
+  <text x="364" y="218" text-anchor="middle" class="font small" fill="#b91c1c">叶子页存完整行记录</text>
+  <text x="364" y="237" text-anchor="middle" class="mono small">id=42, a@x, PAID, 500</text>
+  <text x="364" y="255" text-anchor="middle" class="font muted">命中 5,000 行=5,000 次随机读</text>
+
+  <text x="247" y="308" text-anchor="middle" class="font small" fill="#991b1b">SELECT status, amount FROM orders WHERE email='a@x.com'</text>
+  <text x="247" y="332" text-anchor="middle" class="font small" fill="#7f1d1d">若范围命中行数过多，回表随机 IO 反超全表扫描 → 优化器会放弃索引</text>
+
+  <!-- ==================== RIGHT: COVERING INDEX ==================== -->
+  <rect x="490" y="72" width="446" height="284" rx="10" fill="#ecfdf5" stroke="#6ee7b7" stroke-width="1.4"/>
+  <rect x="504" y="84" width="150" height="22" rx="5" fill="#059669"/>
+  <text x="579" y="99" text-anchor="middle" class="font tag">覆盖索引 · Index-Only</text>
+  <text x="664" y="100" class="font sec-title">一趟叶子顺序扫，零回表</text>
+
+  <rect x="514" y="118" width="398" height="162" rx="8" fill="#ffffff" stroke="#059669" stroke-width="1.5"/>
+  <text x="713" y="138" text-anchor="middle" class="font box-title" fill="#047857">联合覆盖索引 idx_email_status_amt (email, status, amount)</text>
+  <rect x="633" y="148" width="160" height="26" rx="5" fill="#d1fae5" stroke="#059669"/>
+  <text x="713" y="165" text-anchor="middle" class="mono small">B+Tree Root / Branch</text>
+  <line x1="713" y1="174" x2="713" y2="196" stroke="#059669" stroke-width="1.6" marker-end="url(#arr-g)"/>
+
+  <rect x="530" y="200" width="366" height="66" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+  <text x="713" y="219" text-anchor="middle" class="mono box-title" fill="#15803d">叶子页已齐备：(email="a@x.com", status="PAID", amount=500, id=42)</text>
+  <text x="713" y="239" text-anchor="middle" class="font small" fill="#047857">✓ 直接返回结果，彻底跳过聚簇索引（EXPLAIN 显示 Using index）</text>
+  <text x="713" y="257" text-anchor="middle" class="font muted">注：PostgreSQL 需同步检查 Visibility Map 确认全页可见才免回堆表</text>
+
+  <text x="713" y="308" text-anchor="middle" class="font small" fill="#065f46">收益：少查一棵树 + 叶子页更紧凑（缓存命中率更高）+ 顺序范围扫描极快</text>
+  <text x="713" y="332" text-anchor="middle" class="font small" fill="#047857">代价：写放大增加（每多一列，INSERT/UPDATE 维护索引成本上升）</text>
+
+  <!-- ==================== BOTTOM: OLAP DATA SKIPPING ==================== -->
+  <rect x="24" y="372" width="912" height="150" rx="10" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.4"/>
+  <rect x="38" y="384" width="150" height="22" rx="5" fill="#2563eb"/>
+  <text x="113" y="399" text-anchor="middle" class="font tag">OLAP 块级数据裁剪</text>
+  <text x="198" y="400" class="font sec-title">列存不建重型行级 B+Tree，改用轻量 ZoneMap (Min/Max) + Bloom Filter 整块跳过</text>
+
+  <text x="38" y="426" class="mono small" fill="#1e40af">查询条件：WHERE amount &gt; 800 AND user_id = 'u_9812'</text>
+
+  <g transform="translate(38, 438)">
+    <rect x="0" y="0" width="210" height="68" rx="7" fill="#f1f5f9" stroke="#94a3b8" stroke-dasharray="4 3"/>
+    <text x="105" y="20" text-anchor="middle" class="font box-title" fill="#64748b">Block 0（整块跳过 ×）</text>
+    <text x="105" y="39" text-anchor="middle" class="mono small" fill="#64748b">amount: [10, 450]</text>
+    <text x="105" y="57" text-anchor="middle" class="font small" fill="#dc2626">Max 450 &lt;= 800 → 零 IO</text>
+
+    <rect x="226" y="0" width="210" height="68" rx="7" fill="#f1f5f9" stroke="#94a3b8" stroke-dasharray="4 3"/>
+    <text x="331" y="20" text-anchor="middle" class="font box-title" fill="#64748b">Block 1（整块跳过 ×）</text>
+    <text x="331" y="39" text-anchor="middle" class="mono small" fill="#64748b">amount: [200, 1200]</text>
+    <text x="331" y="57" text-anchor="middle" class="font small" fill="#dc2626">Bloom('u_9812') = 0 → 零 IO</text>
+
+    <rect x="452" y="0" width="210" height="68" rx="7" fill="#dbeafe" stroke="#2563eb" stroke-width="1.8"/>
+    <text x="557" y="20" text-anchor="middle" class="font box-title" fill="#1d4ed8">Block 2（唯一读取 ✓）</text>
+    <text x="557" y="39" text-anchor="middle" class="mono small" fill="#1e40af">amount: [500, 1500]</text>
+    <text x="557" y="57" text-anchor="middle" class="font small" fill="#047857">ZoneMap + Bloom 双命中</text>
+
+    <rect x="678" y="0" width="206" height="68" rx="7" fill="#f1f5f9" stroke="#94a3b8" stroke-dasharray="4 3"/>
+    <text x="781" y="20" text-anchor="middle" class="font box-title" fill="#64748b">Block 3（整块跳过 ×）</text>
+    <text x="781" y="39" text-anchor="middle" class="mono small" fill="#64748b">amount: [50, 620]</text>
+    <text x="781" y="57" text-anchor="middle" class="font small" fill="#dc2626">Max 620 &lt;= 800 → 零 IO</text>
+  </g>
+</svg>

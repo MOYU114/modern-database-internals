@@ -191,6 +191,10 @@ void probe_batch(const uint64_t* keys, const uint64_t* hashes, size_t count,
    探测槽位时先用一条位运算瞄一眼高 16 位 Salt——就像找书前先扫一眼书脊颜色，颜色不对直接走人，**压根不用顺着指针去 Payload 区翻完整字符串或复合键**！16 位指纹误判率只有 $2^{-16} \approx 0.0015\%$，直接拦掉 **99.998% 以上**因哈希冲突触发的无效随机回表（处理 1:N 重复键时也可在头指针里塞入 16-bit Bloom 掩码同理削减链表跳转）。
 3. **两阶段无锁并行建表**：为了避免 32 个核同时对共享表做 CAS 引发缓存行乒乓，Build 阶段先由各线程无锁把行顺序写进私有 **Row Layout Arena** 并预算出 64-bit 哈希值；全部扫完精准得知总行数 $N_{\text{build}}$ 后，一次性分配 $2^{\lceil \log_2(2 \cdot N_{\text{build}}) \rceil}$ 大小的扁平目录（**彻底消灭中途 Rehash**），再多线程并行散列填入。
 
+下面这张微架构图把 Hash Join 的 **16-bit Salt 指针布局** 与 `5.3.2` 节即将展开的 **向量化聚合单 Cache Line 打包** 放在一起对照，方便一眼看懂现代引擎如何抠干每一字节缓存：
+
+![内存微架构绝招：16-bit Salt 指纹预过滤与聚合状态单缓存行打包](../assets/diagrams/hash-salt-and-agg-cacheline.svg)
+
 ### 5.1.6 内存装不下 Build 表怎么办？Grace Hash Join 外存分区
 
 前面讨论的硬件调优都有一个前提：**500 MB 的 Build 哈希表塞得进机器内存**。可如果单条查询的内存预算只有 **4 GB**，Build 表却高达 **32 GB**，硬塞内存只会当场 OOM 崩溃。

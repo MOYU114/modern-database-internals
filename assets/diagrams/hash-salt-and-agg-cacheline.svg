@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540">
+  <defs>
+    <style>
+      .font { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif; }
+      .mono { font-family: "SFMono-Regular", Menlo, Monaco, Consolas, monospace; }
+      .title { font-size: 18px; font-weight: 700; fill: #0f172a; }
+      .subtitle { font-size: 12.5px; fill: #475569; }
+      .sec-title { font-size: 14px; font-weight: 700; fill: #0f172a; }
+      .tag { font-size: 11.5px; font-weight: 700; fill: #ffffff; }
+      .box-title { font-size: 12px; font-weight: 700; fill: #0f172a; }
+      .small { font-size: 11px; fill: #334155; }
+      .muted { font-size: 10.5px; fill: #64748b; }
+    </style>
+    <marker id="arr-b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arr-g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="960" height="540" rx="14" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+  <text x="28" y="34" class="font title">内存微架构绝招：16-bit Salt 指纹预过滤 &amp; 聚合状态单缓存行打包</text>
+  <text x="28" y="54" class="font subtitle">现代引擎（HyPer / DuckDB / Velox）在 64-bit 指针和 64-Byte Cache Line 级别抠出的两个经典加速设计</text>
+
+  <!-- ==================== TOP: 16-BIT SALT ==================== -->
+  <rect x="24" y="72" width="912" height="214" rx="10" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.4"/>
+  <rect x="38" y="84" width="144" height="22" rx="5" fill="#2563eb"/>
+  <text x="110" y="99" text-anchor="middle" class="font tag">技巧一 · Hash Join</text>
+  <text x="194" y="100" class="font sec-title">榨干 64-bit 指针闲置高 16 位作 Salt 指纹：看一眼“书脊颜色”拦掉 99.998% 无效回表</text>
+
+  <!-- 64-bit Slot Layout -->
+  <g transform="translate(38, 118)">
+    <text x="0" y="14" class="font small">64-bit 哈希表槽位（8 字节）位布局：</text>
+    <rect x="0" y="22" width="230" height="44" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="1.8"/>
+    <text x="115" y="40" text-anchor="middle" class="mono box-title" fill="#b45309">高 16 位：Salt 指纹</text>
+    <text x="115" y="57" text-anchor="middle" class="mono small" fill="#92400e">Hash[63:48] (如 0x7A3F)</text>
+
+    <rect x="234" y="22" width="380" height="44" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="1.8"/>
+    <text x="424" y="40" text-anchor="middle" class="mono box-title" fill="#1d4ed8">低 48 位：Payload 有效虚拟地址指针</text>
+    <text x="424" y="57" text-anchor="middle" class="mono small" fill="#1e40af">entry &amp; 0x0000FFFFFFFFFFFFULL → Row Arena</text>
+
+    <!-- Decision Box -->
+    <rect x="634" y="12" width="250" height="64" rx="7" fill="#ffffff" stroke="#3b82f6" stroke-width="1.4"/>
+    <text x="759" y="32" text-anchor="middle" class="font box-title" fill="#1d4ed8">探测时仅 1 条位运算预检：</text>
+    <text x="759" y="50" text-anchor="middle" class="mono small">(entry &gt;&gt; 48) == probe_salt ?</text>
+    <text x="759" y="67" text-anchor="middle" class="font small" fill="#047857">误判率仅 1/65536 ≈ 0.0015%</text>
+  </g>
+
+  <!-- Probe Flow -->
+  <g transform="translate(38, 204)">
+    <rect x="0" y="0" width="420" height="64" rx="7" fill="#fef2f2" stroke="#f87171"/>
+    <text x="14" y="22" class="font box-title" fill="#b91c1c">× 指纹不等（占 99.998% 的哈希冲突槽位）</text>
+    <text x="14" y="42" class="font small">直接线性探测下一槽位（仍在同一条 64B 缓存行内）</text>
+    <text x="14" y="57" class="font small" fill="#b91c1c">省掉 1 次 ~90 ns 的随机解引用访问 Row Arena！</text>
+
+    <rect x="444" y="0" width="440" height="64" rx="7" fill="#dcfce7" stroke="#22c55e"/>
+    <text x="458" y="22" class="font box-title" fill="#15803d">✓ 指纹相等（极高概率真命中）</text>
+    <text x="458" y="42" class="font small">掩码取出低 48 位指针，顺藤摸瓜去 Row Arena 核验完整键值</text>
+    <text x="458" y="57" class="font small" fill="#047857">复合键 / 长字符串关联下延迟收益尤为惊人</text>
+  </g>
+
+  <!-- ==================== BOTTOM: AGG CACHE LINE ==================== -->
+  <rect x="24" y="302" width="912" height="220" rx="10" fill="#ecfdf5" stroke="#6ee7b7" stroke-width="1.4"/>
+  <rect x="38" y="314" width="144" height="22" rx="5" fill="#059669"/>
+  <text x="110" y="329" text-anchor="middle" class="font tag">技巧二 · Hash Agg</text>
+  <text x="194" y="330" class="font sec-title">向量化聚合“1 次批量查表 + 单条 64B Cache Line 行式状态槽打包”</text>
+
+  <!-- Step 1: state_ptrs -->
+  <g transform="translate(38, 350)">
+    <rect x="0" y="0" width="290" height="154" rx="8" fill="#ffffff" stroke="#10b981" stroke-width="1.4"/>
+    <text x="14" y="22" class="font box-title" fill="#047857">第 1 步：整批只查 1 次哈希表</text>
+    <text x="14" y="40" class="font small">输入 4 行 [VIP, STD, VIP, VIP]</text>
+    <text x="14" y="58" class="font small">批量定位状态槽指针数组 state_ptrs：</text>
+
+    <rect x="14" y="72" width="60" height="32" rx="5" fill="#d1fae5" stroke="#059669"/>
+    <text x="44" y="92" text-anchor="middle" class="mono box-title">S0</text>
+    <rect x="80" y="72" width="60" height="32" rx="5" fill="#fef3c7" stroke="#d97706"/>
+    <text x="110" y="92" text-anchor="middle" class="mono box-title">S1</text>
+    <rect x="146" y="72" width="60" height="32" rx="5" fill="#d1fae5" stroke="#059669"/>
+    <text x="176" y="92" text-anchor="middle" class="mono box-title">S0</text>
+    <rect x="212" y="72" width="60" height="32" rx="5" fill="#d1fae5" stroke="#059669"/>
+    <text x="242" y="92" text-anchor="middle" class="mono box-title">S0</text>
+
+    <text x="14" y="128" class="font small" fill="#065f46">避免为 COUNT / SUM / AVG / MAX</text>
+    <text x="14" y="144" class="font small" fill="#065f46">各建一张哈希表而重复探测 4 次！</text>
+  </g>
+
+  <!-- Arrow -->
+  <line x1="332" y1="426" x2="386" y2="426" stroke="#059669" stroke-width="2.2" marker-end="url(#arr-g)"/>
+
+  <!-- Step 2: Packed 64B Cache Line -->
+  <g transform="translate(394, 350)">
+    <rect x="0" y="0" width="528" height="154" rx="8" fill="#ffffff" stroke="#059669" stroke-width="1.6"/>
+    <text x="16" y="22" class="font box-title" fill="#047857">第 2 步：状态槽 S0 ("VIP") 打包进同一条 64 字节 Cache Line</text>
+    <text x="16" y="40" class="font small">按聚合函数逐列紧密循环更新：通过固定字段偏移一次命中缓存行</text>
+
+    <!-- 64B Cache Line Bar -->
+    <rect x="16" y="54" width="496" height="54" rx="6" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.6"/>
+    <rect x="22" y="60" width="110" height="42" rx="4" fill="#dbeafe" stroke="#2563eb"/>
+    <text x="77" y="78" text-anchor="middle" class="mono box-title">+0 B</text>
+    <text x="77" y="95" text-anchor="middle" class="font small">COUNT (8B)</text>
+
+    <rect x="138" y="60" width="126" height="42" rx="4" fill="#dcfce7" stroke="#16a34a"/>
+    <text x="201" y="78" text-anchor="middle" class="mono box-title">+8 B</text>
+    <text x="201" y="95" text-anchor="middle" class="font small">AVG.sum (8B)</text>
+
+    <rect x="270" y="60" width="126" height="42" rx="4" fill="#dcfce7" stroke="#16a34a"/>
+    <text x="333" y="78" text-anchor="middle" class="mono box-title">+16 B</text>
+    <text x="333" y="95" text-anchor="middle" class="font small">AVG.cnt (8B)</text>
+
+    <rect x="402" y="60" width="104" height="42" rx="4" fill="#f3e8ff" stroke="#7c3aed"/>
+    <text x="454" y="78" text-anchor="middle" class="mono box-title">+24 B</text>
+    <text x="454" y="95" text-anchor="middle" class="font small">MAX (8B)</text>
+
+    <text x="16" y="130" class="font small" fill="#065f46">看似“在列存里退回行存”，实则拿到 S0 指针后同一组的 4 个状态全在 1 条缓存行内，</text>
+    <text x="16" y="146" class="font small" fill="#065f46">后续 3 个聚合函数更新全部 100% 命中 L1 Cache，彻底消灭跨列随机访存！</text>
+  </g>
+</svg>

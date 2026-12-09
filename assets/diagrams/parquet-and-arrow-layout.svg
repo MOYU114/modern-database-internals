@@ -1,0 +1,143 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" width="960" height="560">
+  <defs>
+    <style>
+      .font { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif; }
+      .mono { font-family: "SFMono-Regular", Menlo, Monaco, Consolas, monospace; }
+      .title { font-size: 18px; font-weight: 700; fill: #0f172a; }
+      .subtitle { font-size: 12.5px; fill: #475569; }
+      .sec-title { font-size: 14px; font-weight: 700; fill: #0f172a; }
+      .tag { font-size: 11.5px; font-weight: 700; fill: #ffffff; }
+      .box-title { font-size: 12px; font-weight: 700; fill: #0f172a; }
+      .small { font-size: 11px; fill: #334155; }
+      .muted { font-size: 10.5px; fill: #64748b; }
+    </style>
+    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/>
+    </marker>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="960" height="560" rx="14" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+
+  <text x="28" y="34" class="font title">现代分析底座黄金搭档：Parquet 磁盘列存 vs Apache Arrow 零拷贝内存</text>
+  <text x="28" y="54" class="font subtitle">磁盘靠 PAX 行组 + 轻量编码压低 I/O，入内存后平铺为 64B 对齐的 Arrow 连续 Buffer，跨引擎 O(1) 传指针免序列化</text>
+
+  <!-- ==================== TOP: PARQUET ==================== -->
+  <rect x="24" y="72" width="912" height="202" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.3"/>
+  <rect x="38" y="84" width="112" height="22" rx="5" fill="#2563eb"/>
+  <text x="94" y="99" text-anchor="middle" class="font tag">磁盘层 · Parquet</text>
+  <text x="162" y="100" class="font sec-title">大尺度 PAX 文件布局：尾置 Footer 元数据裁剪 + 列块按需 Range Read</text>
+
+  <!-- File Bar -->
+  <g transform="translate(38, 118)">
+    <rect x="0" y="0" width="66" height="44" rx="6" fill="#e2e8f0" stroke="#64748b"/>
+    <text x="33" y="20" text-anchor="middle" class="mono box-title">PAR1</text>
+    <text x="33" y="36" text-anchor="middle" class="font muted">4B 魔数</text>
+
+    <rect x="74" y="0" width="260" height="44" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="1.8"/>
+    <text x="204" y="19" text-anchor="middle" class="font box-title" fill="#1d4ed8">Row Group 1（128～512 MB 水平行组）</text>
+    <text x="204" y="36" text-anchor="middle" class="font small" fill="#1e40af">并行扫描基本单元 · 内部按列垂直切片</text>
+
+    <rect x="342" y="0" width="170" height="44" rx="6" fill="#f1f5f9" stroke="#94a3b8" stroke-dasharray="4 3"/>
+    <text x="427" y="20" text-anchor="middle" class="font box-title" fill="#64748b">Row Group 2 .. N</text>
+    <text x="427" y="36" text-anchor="middle" class="font muted">ZoneMap 不命中整块跳过</text>
+
+    <rect x="520" y="0" width="364" height="44" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="1.6"/>
+    <text x="702" y="19" text-anchor="middle" class="font box-title" fill="#b45309">File Footer（Schema · Offset · Min/Max · Bloom）+ PAR1</text>
+    <text x="702" y="36" text-anchor="middle" class="font small" fill="#92400e">读取第 1 步：1 次小范围尾读，直接裁剪无关行组与列</text>
+  </g>
+
+  <!-- Expanded Row Group 1 -->
+  <line x1="204" y1="162" x2="204" y2="180" stroke="#2563eb" stroke-width="1.6" marker-end="url(#arr-blue)"/>
+  <g transform="translate(38, 184)">
+    <rect x="0" y="0" width="200" height="74" rx="7" fill="#ffffff" stroke="#94a3b8" stroke-dasharray="4 3"/>
+    <text x="100" y="22" text-anchor="middle" class="font box-title" fill="#64748b">Column Chunk: id</text>
+    <text x="100" y="42" text-anchor="middle" class="font muted">查询未用到此列</text>
+    <text x="100" y="60" text-anchor="middle" class="font muted">列裁剪：0 字节 I/O</text>
+
+    <rect x="214" y="0" width="330" height="74" rx="7" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5"/>
+    <text x="379" y="20" text-anchor="middle" class="font box-title" fill="#1d4ed8">Column Chunk: country（按需 Range Read）</text>
+    <rect x="226" y="30" width="96" height="34" rx="5" fill="#dbeafe" stroke="#2563eb"/>
+    <text x="274" y="51" text-anchor="middle" class="font small">Dict Page</text>
+    <rect x="330" y="30" width="102" height="34" rx="5" fill="#dbeafe" stroke="#2563eb"/>
+    <text x="381" y="51" text-anchor="middle" class="font small">Data Page 1</text>
+    <rect x="440" y="30" width="92" height="34" rx="5" fill="#dbeafe" stroke="#2563eb"/>
+    <text x="486" y="51" text-anchor="middle" class="font small">R/D + RLE</text>
+
+    <rect x="558" y="0" width="326" height="74" rx="7" fill="#ecfdf5" stroke="#10b981" stroke-width="1.5"/>
+    <text x="721" y="20" text-anchor="middle" class="font box-title" fill="#047857">Column Chunk: amount（按需 Range Read）</text>
+    <rect x="570" y="30" width="144" height="34" rx="5" fill="#d1fae5" stroke="#059669"/>
+    <text x="642" y="51" text-anchor="middle" class="font small">FOR + Bit-Packing</text>
+    <rect x="724" y="30" width="148" height="34" rx="5" fill="#d1fae5" stroke="#059669"/>
+    <text x="798" y="51" text-anchor="middle" class="font small">LZ4 / Zstd 极速解压</text>
+  </g>
+
+  <!-- Transition Arrow -->
+  <line x1="480" y1="274" x2="480" y2="302" stroke="#64748b" stroke-width="2" marker-end="url(#arr)"/>
+  <rect x="330" y="278" width="300" height="20" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="480" y="292" text-anchor="middle" class="font small" fill="#334155">解码进内存 → 平铺为 64B 对齐 Arrow RecordBatch</text>
+
+  <!-- ==================== BOTTOM: ARROW ==================== -->
+  <rect x="24" y="308" width="912" height="232" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.3"/>
+  <rect x="38" y="320" width="124" height="22" rx="5" fill="#7c3aed"/>
+  <text x="100" y="335" text-anchor="middle" class="font tag">内存层 · Arrow</text>
+  <text x="174" y="336" class="font sec-title">变长字符串列 ["US", null, "CN", "DE"] 的三缓冲连续内存布局（彻底消灭指针追踪）</text>
+
+  <!-- Buffer 0: Validity Bitmap -->
+  <text x="38" y="370" class="font box-title">Buffer 0: Validity Bitmap</text>
+  <text x="38" y="386" class="font muted">1 bit / 行（1=有效, 0=NULL）</text>
+  <g transform="translate(230, 354)">
+    <rect x="0" y="0" width="64" height="32" rx="5" fill="#dcfce7" stroke="#22c55e"/>
+    <text x="32" y="20" text-anchor="middle" class="mono box-title">bit0: 1</text>
+    <rect x="70" y="0" width="64" height="32" rx="5" fill="#fee2e2" stroke="#ef4444"/>
+    <text x="102" y="20" text-anchor="middle" class="mono box-title" fill="#b91c1c">bit1: 0</text>
+    <rect x="140" y="0" width="64" height="32" rx="5" fill="#dcfce7" stroke="#22c55e"/>
+    <text x="172" y="20" text-anchor="middle" class="mono box-title">bit2: 1</text>
+    <rect x="210" y="0" width="64" height="32" rx="5" fill="#dcfce7" stroke="#22c55e"/>
+    <text x="242" y="20" text-anchor="middle" class="mono box-title">bit3: 1</text>
+    <rect x="280" y="0" width="380" height="32" rx="5" fill="#f1f5f9" stroke="#cbd5e1" stroke-dasharray="4 3"/>
+    <text x="470" y="20" text-anchor="middle" class="font muted">0-padding 对齐至 64 字节边界（方便 AVX2 / AVX-512 整块加载）</text>
+  </g>
+
+  <!-- Buffer 1: Offsets -->
+  <text x="38" y="420" class="font box-title">Buffer 1: Offsets (INT32)</text>
+  <text x="38" y="436" class="font muted">N+1 个偏移 → O(1) 切子串</text>
+  <g transform="translate(230, 404)">
+    <rect x="0" y="0" width="76" height="32" rx="5" fill="#dbeafe" stroke="#3b82f6"/>
+    <text x="38" y="20" text-anchor="middle" class="mono box-title">[0] = 0</text>
+    <rect x="82" y="0" width="76" height="32" rx="5" fill="#dbeafe" stroke="#3b82f6"/>
+    <text x="120" y="20" text-anchor="middle" class="mono box-title">[1] = 2</text>
+    <rect x="164" y="0" width="76" height="32" rx="5" fill="#fee2e2" stroke="#ef4444"/>
+    <text x="202" y="20" text-anchor="middle" class="mono box-title">[2] = 2</text>
+    <rect x="246" y="0" width="76" height="32" rx="5" fill="#dbeafe" stroke="#3b82f6"/>
+    <text x="284" y="20" text-anchor="middle" class="mono box-title">[3] = 4</text>
+    <rect x="328" y="0" width="76" height="32" rx="5" fill="#dbeafe" stroke="#3b82f6"/>
+    <text x="366" y="20" text-anchor="middle" class="mono box-title">[4] = 6</text>
+    <rect x="414" y="0" width="246" height="32" rx="5" fill="#eff6ff" stroke="#93c5fd"/>
+    <text x="537" y="20" text-anchor="middle" class="mono small">row[2] = data[2..4) = "CN"</text>
+  </g>
+
+  <!-- Buffer 2: Values -->
+  <text x="38" y="470" class="font box-title">Buffer 2: Values Bytes</text>
+  <text x="38" y="486" class="font muted">原始连续字节流，零堆碎片</text>
+  <g transform="translate(230, 454)">
+    <rect x="0" y="0" width="52" height="32" rx="4" fill="#f3e8ff" stroke="#9333ea"/>
+    <text x="26" y="20" text-anchor="middle" class="mono box-title">U</text>
+    <rect x="56" y="0" width="52" height="32" rx="4" fill="#f3e8ff" stroke="#9333ea"/>
+    <text x="82" y="20" text-anchor="middle" class="mono box-title">S</text>
+    <rect x="116" y="0" width="52" height="32" rx="4" fill="#e0e7ff" stroke="#4f46e5"/>
+    <text x="142" y="20" text-anchor="middle" class="mono box-title">C</text>
+    <rect x="172" y="0" width="52" height="32" rx="4" fill="#e0e7ff" stroke="#4f46e5"/>
+    <text x="198" y="20" text-anchor="middle" class="mono box-title">N</text>
+    <rect x="232" y="0" width="52" height="32" rx="4" fill="#dcfce7" stroke="#16a34a"/>
+    <text x="258" y="20" text-anchor="middle" class="mono box-title">D</text>
+    <rect x="288" y="0" width="52" height="32" rx="4" fill="#dcfce7" stroke="#16a34a"/>
+    <text x="314" y="20" text-anchor="middle" class="mono box-title">E</text>
+    <rect x="350" y="0" width="310" height="32" rx="5" fill="#faf5ff" stroke="#c084fc"/>
+    <text x="505" y="20" text-anchor="middle" class="font small" fill="#6b21a8">C Data Interface：DuckDB ↔ Polars ↔ PyTorch O(1) 零拷贝</text>
+  </g>
+
+  <text x="480" y="520" text-anchor="middle" class="font small" fill="#475569">总结：磁盘持久化交给 Parquet/ORC（高压缩 + ZoneMap），内存流转与跨进程 Arrow Flight 交给 Arrow（零拷贝 + SIMD 友好）</text>
+</svg>

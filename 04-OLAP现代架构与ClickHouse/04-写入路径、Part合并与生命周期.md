@@ -58,7 +58,9 @@ Merge 是 ClickHouse 后台持续进行的核心任务。它的作用包括：
 3. 让 Replacing / Summing / Aggregating 等引擎的语义逐步显现。
 4. 配合 TTL 完成过期、迁移或汇总。
 
-如果没有 merge，ClickHouse 只会不断累积碎片化的小 part，查询性能和管理成本都会恶化。
+如果没有 merge，ClickHouse 只会不断累积碎片化的小 part，查询性能和管理成本都会恶化。把“批量写入生成不可变 Part → 后台异步 Merge 原子切换 → 旧 Part 标记 Inactive 延迟 GC”与 `Too many parts` 故障链路串到一张图里看，整套生命周期设计一目了然：
+
+![ClickHouse 写入路径、Part 不可变生命周期与后台 Merge 演进](../assets/diagrams/clickhouse-part-lifecycle-merge.svg)
 
 ### 4.2.2 mutation 为什么昂贵
 

@@ -239,7 +239,11 @@ Buffer 2: Values Data Buffer (原始连续字节流, 无指针追踪, 64B 对齐
 这种布局带来三重直接硬件红利：
 1. **彻底消灭指针追踪（Pointer Chasing）**：传统 `std::vector<std::string>` 或 Python `list` 把每个字符串分散在堆内存各处，遍历时 Cache Miss 频发；Arrow 将全部字节平铺在连续 `Values Buffer` 中，取第 $i$ 行只需两次 $O(1)$ 数组寻址：`start = offsets[i], len = offsets[i+1] - start`。
 2. **SIMD 空值掩码协同**：定长整型数组只需 `Validity Bitmap` + `Values Buffer` 两块内存，SIMD 指令可直接加载连续数值做批量运算，最后再与 `Validity Bitmap` 按位与合并空值状态，避免逐行 `if (is_null)` 分支破坏流水线。
-3. **Parquet 与 Arrow 的天生互补**：**磁盘用 Parquet/ORC 省空间与 I/O，入内存解码为 Arrow RecordBatch 做极速计算**，构成了现代分析引擎的黄金搭档。两者在设计目标上的边界非常清晰：
+3. **Parquet 与 Arrow 的天生互补**：**磁盘用 Parquet/ORC 省空间与 I/O，入内存解码为 Arrow RecordBatch 做极速计算**，构成了现代分析引擎的黄金搭档。
+
+![现代分析底座黄金搭档：Parquet 磁盘列存 vs Apache Arrow 零拷贝内存](../assets/diagrams/parquet-and-arrow-layout.svg)
+
+两者在设计目标上的边界非常清晰：
 
 | 对比维度 | Apache Parquet（磁盘存储标准） | Apache Arrow（内存计算标准） |
 | --- | --- | --- |

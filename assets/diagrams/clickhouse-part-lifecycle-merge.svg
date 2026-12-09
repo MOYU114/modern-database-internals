@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 470" width="960" height="470">
+  <defs>
+    <style>
+      .font { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif; }
+      .mono { font-family: "SFMono-Regular", Menlo, Monaco, Consolas, monospace; }
+      .title { font-size: 18px; font-weight: 700; fill: #0f172a; }
+      .subtitle { font-size: 12.5px; fill: #475569; }
+      .sec-title { font-size: 14px; font-weight: 700; fill: #0f172a; }
+      .tag { font-size: 11.5px; font-weight: 700; fill: #ffffff; }
+      .box-title { font-size: 12px; font-weight: 700; fill: #0f172a; }
+      .small { font-size: 11px; fill: #334155; }
+      .muted { font-size: 10.5px; fill: #64748b; }
+    </style>
+    <marker id="arr-b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arr-g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669"/>
+    </marker>
+    <marker id="arr-r" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="960" height="470" rx="14" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+  <text x="28" y="34" class="font title">ClickHouse 写入路径、Part 不可变生命周期与后台 Merge 演进</text>
+  <text x="28" y="54" class="font subtitle">每次 INSERT 都在分区内生成全新不可变 Part，后台异步多路归并成更大 Part 并原子切换可见性，旧 Part 延后 GC 清理</text>
+
+  <!-- ==================== STAGE 1: BATCH INSERT ==================== -->
+  <rect x="24" y="74" width="234" height="278" rx="10" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.4"/>
+  <rect x="38" y="86" width="118" height="22" rx="5" fill="#2563eb"/>
+  <text x="97" y="101" text-anchor="middle" class="font tag">1. 批量写入落盘</text>
+  <text x="38" y="128" class="font box-title" fill="#1d4ed8">建议每批 1 万～10 万行</text>
+
+  <g transform="translate(38, 142)">
+    <rect x="0" y="0" width="206" height="54" rx="7" fill="#ffffff" stroke="#3b82f6" stroke-width="1.4"/>
+    <text x="103" y="21" text-anchor="middle" class="mono box-title">Part 202603_1_1_0</text>
+    <text x="103" y="40" text-anchor="middle" class="font small">按 ORDER BY 排好序 · Active</text>
+
+    <rect x="0" y="68" width="206" height="54" rx="7" fill="#ffffff" stroke="#3b82f6" stroke-width="1.4"/>
+    <text x="103" y="89" text-anchor="middle" class="mono box-title">Part 202603_2_2_0</text>
+    <text x="103" y="108" text-anchor="middle" class="font small">新一批插入生成 · Active</text>
+
+    <rect x="0" y="136" width="206" height="54" rx="7" fill="#ffffff" stroke="#3b82f6" stroke-width="1.4"/>
+    <text x="103" y="157" text-anchor="middle" class="mono box-title">Part 202603_3_3_0</text>
+    <text x="103" y="176" text-anchor="middle" class="font small">独立目录：不可变追加写</text>
+  </g>
+
+  <!-- Arrow 1 -> 2 -->
+  <line x1="258" y1="214" x2="300" y2="214" stroke="#059669" stroke-width="2.2" marker-end="url(#arr-g)"/>
+  <text x="279" y="202" text-anchor="middle" class="font small" fill="#047857">后台</text>
+  <text x="279" y="232" text-anchor="middle" class="font small" fill="#047857">归并</text>
+
+  <!-- ==================== STAGE 2: BACKGROUND MERGE ==================== -->
+  <rect x="306" y="74" width="320" height="278" rx="10" fill="#ecfdf5" stroke="#6ee7b7" stroke-width="1.4"/>
+  <rect x="320" y="86" width="136" height="22" rx="5" fill="#059669"/>
+  <text x="388" y="101" text-anchor="middle" class="font tag">2. 后台异步 Merge</text>
+  <text x="320" y="128" class="font box-title" fill="#047857">仅同分区（Partition）内合并，不阻塞读</text>
+
+  <rect x="320" y="142" width="292" height="114" rx="8" fill="#d1fae5" stroke="#059669" stroke-width="1.8"/>
+  <text x="466" y="166" text-anchor="middle" class="mono box-title" fill="#065f46">新大 Part：202603_1_3_1</text>
+  <text x="466" y="187" text-anchor="middle" class="font small">（min_block=1, max_block=3, level=1）</text>
+  <text x="334" y="211" class="font small" fill="#047857">• 多路归并排序重排，查询扫描文件数骤降</text>
+  <text x="334" y="229" class="font small" fill="#047857">• 顺手执行 Replacing / Summing / TTL 折叠</text>
+  <text x="334" y="247" class="font small" fill="#047857">• 完成后原子切换新 Part 为 Active</text>
+
+  <rect x="320" y="272" width="292" height="64" rx="7" fill="#ffffff" stroke="#a7f3d0"/>
+  <text x="466" y="294" text-anchor="middle" class="font box-title">快照隔离（零读写锁冲突）：</text>
+  <text x="466" y="314" text-anchor="middle" class="font small">老查询继续安心读旧 Part；新查询立刻切到新 Part</text>
+
+  <!-- Arrow 2 -> 3 -->
+  <line x1="626" y1="214" x2="668" y2="214" stroke="#dc2626" stroke-width="2.2" marker-end="url(#arr-r)"/>
+  <text x="647" y="202" text-anchor="middle" class="font small" fill="#b91c1c">切换后</text>
+
+  <!-- ==================== STAGE 3: INACTIVE & GC ==================== -->
+  <rect x="674" y="74" width="262" height="278" rx="10" fill="#fef2f2" stroke="#fca5a5" stroke-width="1.4"/>
+  <rect x="688" y="86" width="136" height="22" rx="5" fill="#dc2626"/>
+  <text x="756" y="101" text-anchor="middle" class="font tag">3. 旧 Part 淘汰回收</text>
+  <text x="688" y="128" class="font box-title" fill="#b91c1c">延迟清理 + 防高频小写入炸库</text>
+
+  <rect x="688" y="142" width="234" height="82" rx="7" fill="#ffffff" stroke="#f87171" stroke-dasharray="4 3"/>
+  <text x="805" y="164" text-anchor="middle" class="mono small" fill="#64748b">202603_1_1_0 / 2_2_0 / 3_3_0</text>
+  <text x="805" y="185" text-anchor="middle" class="font box-title" fill="#b91c1c">状态变更为 Inactive（不再可见）</text>
+  <text x="805" y="206" text-anchor="middle" class="font muted">待老查询结束且过保留期后物理删目录</text>
+
+  <rect x="688" y="238" width="234" height="98" rx="7" fill="#fee2e2" stroke="#dc2626" stroke-width="1.4"/>
+  <text x="700" y="259" class="font box-title" fill="#991b1b">经典故障：Too many parts！</text>
+  <text x="700" y="279" class="font small" fill="#7f1d1d">每秒高频单行 INSERT 或高基数分区</text>
+  <text x="700" y="296" class="font small" fill="#7f1d1d">→ 生成小 Part 远快于后台 Merge</text>
+  <text x="700" y="313" class="font small" fill="#7f1d1d">→ 单分区 Active Part 超阈值拒写</text>
+  <text x="700" y="329" class="font small" fill="#991b1b">解法：客户端攒批 / async_insert</text>
+
+  <!-- Footer -->
+  <rect x="24" y="370" width="912" height="80" rx="10" fill="#f8fafc" stroke="#cbd5e1"/>
+  <text x="40" y="394" class="font sec-title">顺手理解：为什么 ClickHouse 不建议高频 `ALTER TABLE UPDATE / DELETE`（Mutation）？</text>
+  <text x="40" y="416" class="font small">因为磁盘上的 Part 一旦生成就是不可变的——一次 Mutation 往往需要把受影响的整批 Part 重写一份新版本，磁盘与 CPU 放大远超 OLTP 页内更新；</text>
+  <text x="40" y="436" class="font small">生产上更新/删除优先改用“追加新版本 + ReplacingMergeTree（或轻量标记删除 Lightweight Delete）”，把重整理留给后台 Merge。</text>
+</svg>

@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 490" width="960" height="490">
+  <defs>
+    <style>
+      .font { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif; }
+      .mono { font-family: "SFMono-Regular", Menlo, Monaco, Consolas, monospace; }
+      .title { font-size: 18px; font-weight: 700; fill: #0f172a; }
+      .subtitle { font-size: 12.5px; fill: #475569; }
+      .sec-title { font-size: 14px; font-weight: 700; fill: #0f172a; }
+      .tag { font-size: 11.5px; font-weight: 700; fill: #ffffff; }
+      .box-title { font-size: 12px; font-weight: 700; fill: #0f172a; }
+      .small { font-size: 11px; fill: #334155; }
+      .muted { font-size: 10.5px; fill: #64748b; }
+    </style>
+    <marker id="arr-b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arr-g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669"/>
+    </marker>
+    <marker id="arr-r" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="960" height="490" rx="14" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+  <text x="28" y="34" class="font title">InnoDB Buffer Pool 改进 LRU 与缓存防污染机制</text>
+  <text x="28" y="54" class="font subtitle">为什么普通 LRU 碰上一次全表扫描就会把热数据全洗光？中点插入（Midpoint Insertion）+ 停留时间窗口彻底锁住热页</text>
+
+  <!-- ==================== TOP: BUFFER POOL LRU ==================== -->
+  <rect x="24" y="72" width="912" height="236" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.4"/>
+  <rect x="38" y="84" width="150" height="22" rx="5" fill="#2563eb"/>
+  <text x="113" y="99" text-anchor="middle" class="font tag">LRU 链表 · 分区保护</text>
+  <text x="198" y="100" class="font sec-title">Young 热区（5/8 = 63%）与 Old 冷区（3/8 = 37%）分而治之</text>
+
+  <!-- Young Sublist -->
+  <rect x="38" y="122" width="522" height="82" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.8"/>
+  <text x="54" y="143" class="font box-title" fill="#1d4ed8">Young Sublist（热数据区 · 约占 5/8）</text>
+  <text x="342" y="143" class="font small" fill="#1e40af">头部：最热页（高频订单/用户索引页）</text>
+  <g transform="translate(54, 154)">
+    <rect x="0" y="0" width="84" height="36" rx="5" fill="#ffffff" stroke="#2563eb" stroke-width="1.5"/>
+    <text x="42" y="22" text-anchor="middle" class="mono small">Hot P1</text>
+    <rect x="94" y="0" width="84" height="36" rx="5" fill="#ffffff" stroke="#2563eb"/>
+    <text x="136" y="22" text-anchor="middle" class="mono small">Hot P2</text>
+    <rect x="188" y="0" width="84" height="36" rx="5" fill="#ffffff" stroke="#2563eb"/>
+    <text x="230" y="22" text-anchor="middle" class="mono small">Hot P3</text>
+    <rect x="282" y="0" width="84" height="36" rx="5" fill="#eff6ff" stroke="#60a5fa"/>
+    <text x="324" y="22" text-anchor="middle" class="mono small">...</text>
+    <rect x="376" y="0" width="114" height="36" rx="5" fill="#eff6ff" stroke="#60a5fa"/>
+    <text x="433" y="22" text-anchor="middle" class="mono small">Young 尾部</text>
+  </g>
+
+  <!-- Midpoint Divider -->
+  <line x1="572" y1="112" x2="572" y2="216" stroke="#dc2626" stroke-width="2.2" stroke-dasharray="5 3"/>
+  <rect x="526" y="218" width="94" height="22" rx="5" fill="#fee2e2" stroke="#dc2626"/>
+  <text x="573" y="233" text-anchor="middle" class="font small" fill="#b91c1c">Midpoint 中点</text>
+
+  <!-- Old Sublist -->
+  <rect x="584" y="122" width="336" height="82" rx="8" fill="#fef3c7" stroke="#d97706" stroke-width="1.8"/>
+  <text x="600" y="143" class="font box-title" fill="#b45309">Old Sublist（冷数据缓冲 · 3/8）</text>
+  <g transform="translate(600, 154)">
+    <rect x="0" y="0" width="96" height="36" rx="5" fill="#ffffff" stroke="#d97706" stroke-width="1.5"/>
+    <text x="48" y="22" text-anchor="middle" class="mono small">新读入页</text>
+    <rect x="106" y="0" width="86" height="36" rx="5" fill="#fffbeb" stroke="#f59e0b"/>
+    <text x="149" y="22" text-anchor="middle" class="mono small">扫描页</text>
+    <rect x="202" y="0" width="102" height="36" rx="5" fill="#fee2e2" stroke="#ef4444"/>
+    <text x="253" y="22" text-anchor="middle" class="mono small" fill="#b91c1c">尾部淘汰 →</text>
+  </g>
+
+  <!-- Promotion Curved Arrow -->
+  <path d="M 648 204 C 648 280, 140 280, 96 208" fill="none" stroke="#059669" stroke-width="2" marker-end="url(#arr-g)"/>
+  <rect x="220" y="254" width="320" height="26" rx="6" fill="#dcfce7" stroke="#059669"/>
+  <text x="380" y="271" text-anchor="middle" class="font small" fill="#047857">晋升条件：在 Old 区停留 &gt; 1 秒后再次被访问 → 移至 Young 头部</text>
+
+  <!-- New Page Entry Arrow -->
+  <line x1="648" y1="242" x2="648" y2="208" stroke="#d97706" stroke-width="1.8" marker-end="url(#arr-b)"/>
+  <text x="748" y="258" text-anchor="middle" class="font small" fill="#92400e">从磁盘新读入的 16KB 页先插进 Old 头部</text>
+  <text x="748" y="276" text-anchor="middle" class="font muted">一次性全表扫描页不到 1 秒就被刷过 → 直接从 Old 尾淘汰！</text>
+
+  <!-- ==================== BOTTOM: READ PATH & DOUBLEWRITE ==================== -->
+  <rect x="24" y="324" width="912" height="148" rx="10" fill="#ecfdf5" stroke="#6ee7b7" stroke-width="1.4"/>
+  <text x="40" y="348" class="font sec-title">一次 16 KB 数据页读取的完整内存/磁盘路径（Page Hash → Buffer Pool → 磁盘预读）</text>
+
+  <g transform="translate(40, 366)">
+    <rect x="0" y="0" width="188" height="84" rx="8" fill="#ffffff" stroke="#059669" stroke-width="1.4"/>
+    <text x="94" y="22" text-anchor="middle" class="font box-title">1. Page Hash 定位</text>
+    <text x="94" y="42" text-anchor="middle" class="mono small">(space_id, page_no)</text>
+    <text x="94" y="62" text-anchor="middle" class="font small" fill="#047857">O(1) 判断页是否在内存</text>
+
+    <line x1="188" y1="42" x2="226" y2="42" stroke="#059669" stroke-width="1.8" marker-end="url(#arr-g)"/>
+
+    <rect x="232" y="0" width="196" height="84" rx="8" fill="#d1fae5" stroke="#059669" stroke-width="1.6"/>
+    <text x="330" y="22" text-anchor="middle" class="font box-title" fill="#065f46">2a. 缓存命中（Hit）</text>
+    <text x="330" y="42" text-anchor="middle" class="font small">直接内存读（亚微秒级）</text>
+    <text x="330" y="62" text-anchor="middle" class="font muted">Young 前 1/4 热点免移链降锁</text>
+
+    <line x1="428" y1="42" x2="466" y2="42" stroke="#dc2626" stroke-width="1.8" marker-end="url(#arr-r)"/>
+
+    <rect x="472" y="0" width="204" height="84" rx="8" fill="#fffbeb" stroke="#d97706" stroke-width="1.4"/>
+    <text x="574" y="22" text-anchor="middle" class="font box-title" fill="#b45309">2b. 未命中（Miss）</text>
+    <text x="574" y="42" text-anchor="middle" class="font small">O_DIRECT 绕过 OS Page Cache</text>
+    <text x="574" y="62" text-anchor="middle" class="font small">从 NVMe 读入并插进 Old 头部</text>
+
+    <line x1="676" y1="42" x2="710" y2="42" stroke="#2563eb" stroke-width="1.8" marker-end="url(#arr-b)"/>
+
+    <rect x="716" y="0" width="164" height="84" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.4"/>
+    <text x="798" y="22" text-anchor="middle" class="font box-title" fill="#1d4ed8">3. 脏页后台刷新</text>
+    <text x="798" y="42" text-anchor="middle" class="font small">Flush List 异步落盘</text>
+    <text x="798" y="62" text-anchor="middle" class="font small">Doublewrite 防半页写裂</text>
+  </g>
+</svg>

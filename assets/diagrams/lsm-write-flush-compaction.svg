@@ -1,0 +1,146 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540">
+  <defs>
+    <style>
+      .font { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif; }
+      .mono { font-family: "SFMono-Regular", Menlo, Monaco, Consolas, monospace; }
+      .title { font-size: 18px; font-weight: 700; fill: #0f172a; }
+      .subtitle { font-size: 12.5px; fill: #475569; }
+      .sec-title { font-size: 14px; font-weight: 700; fill: #0f172a; }
+      .tag { font-size: 11.5px; font-weight: 700; fill: #ffffff; }
+      .box-title { font-size: 12px; font-weight: 700; fill: #0f172a; }
+      .small { font-size: 11px; fill: #334155; }
+      .muted { font-size: 10.5px; fill: #64748b; }
+    </style>
+    <marker id="arr-b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arr-g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669"/>
+    </marker>
+    <marker id="arr-a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#d97706"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="960" height="540" rx="14" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+  <text x="28" y="34" class="font title">LSM-Tree 全链路架构：顺序 WAL 写入 → MemTable 刷盘 → 多层 SSTable Compaction</text>
+  <text x="28" y="54" class="font subtitle">用“前台全顺序追加 + 后台分层归并整理”换取极高写入吞吐，代价是写放大与后台 Compaction 带宽竞争</text>
+
+  <!-- ==================== TOP: MEMORY + WAL ==================== -->
+  <rect x="24" y="72" width="912" height="148" rx="10" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.4"/>
+  <rect x="38" y="84" width="136" height="22" rx="5" fill="#2563eb"/>
+  <text x="106" y="99" text-anchor="middle" class="font tag">前台热路径（毫秒级）</text>
+  <text x="184" y="100" class="font sec-title">客户端 PUT(k, v) / DELETE(k) 落盘仅做顺序追加与内存插表</text>
+
+  <!-- Client Write -->
+  <rect x="38" y="120" width="130" height="76" rx="8" fill="#ffffff" stroke="#2563eb" stroke-width="1.6"/>
+  <text x="103" y="146" text-anchor="middle" class="font box-title" fill="#1d4ed8">客户端写入</text>
+  <text x="103" y="165" text-anchor="middle" class="mono small">PUT(k, v)</text>
+  <text x="103" y="182" text-anchor="middle" class="mono muted">DEL → 墓碑标记</text>
+
+  <!-- Arrow to WAL -->
+  <line x1="168" y1="142" x2="218" y2="142" stroke="#d97706" stroke-width="1.8" marker-end="url(#arr-a)"/>
+  <!-- Arrow to MemTable -->
+  <line x1="168" y1="176" x2="218" y2="176" stroke="#2563eb" stroke-width="1.8" marker-end="url(#arr-b)"/>
+
+  <!-- WAL -->
+  <rect x="224" y="114" width="212" height="38" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+  <text x="330" y="131" text-anchor="middle" class="font box-title" fill="#b45309">1. 预写日志 WAL（顺序追加）</text>
+  <text x="330" y="146" text-anchor="middle" class="font small" fill="#92400e">组提交 fsync 保崩溃可恢复</text>
+
+  <!-- Active MemTable -->
+  <rect x="224" y="160" width="212" height="44" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="1.6"/>
+  <text x="330" y="179" text-anchor="middle" class="font box-title" fill="#1d4ed8">2. Active MemTable（SkipList）</text>
+  <text x="330" y="196" text-anchor="middle" class="font small" fill="#1e40af">写完立刻返回 ACK（零随机盘 IO）</text>
+
+  <!-- Freeze Arrow -->
+  <line x1="436" y1="182" x2="494" y2="182" stroke="#2563eb" stroke-width="1.8" marker-end="url(#arr-b)"/>
+  <text x="465" y="174" text-anchor="middle" class="font small" fill="#1d4ed8">写满冻结</text>
+
+  <!-- Immutable MemTable -->
+  <rect x="500" y="144" width="196" height="60" rx="7" fill="#e0e7ff" stroke="#4f46e5" stroke-width="1.5"/>
+  <text x="598" y="166" text-anchor="middle" class="font box-title" fill="#3730a3">Immutable MemTable</text>
+  <text x="598" y="183" text-anchor="middle" class="font small">只读不可变，等待后台刷盘</text>
+  <text x="598" y="198" text-anchor="middle" class="font muted">刷完即可回收对应 WAL</text>
+
+  <!-- Read Lookup Note -->
+  <rect x="716" y="114" width="202" height="90" rx="7" fill="#ffffff" stroke="#93c5fd" stroke-dasharray="4 3"/>
+  <text x="817" y="135" text-anchor="middle" class="font box-title" fill="#1d4ed8">点查读取顺序（新 → 旧）</text>
+  <text x="728" y="154" class="font small">① Active → Immutable MemTable</text>
+  <text x="728" y="171" class="font small">② L0 全部 SST（Bloom 过滤）</text>
+  <text x="728" y="188" class="font small">③ L1 → L2 每层至多查 1 个 SST</text>
+
+  <!-- Flush Arrow Down -->
+  <line x1="598" y1="204" x2="598" y2="242" stroke="#059669" stroke-width="2.2" marker-end="url(#arr-g)"/>
+  <rect x="516" y="213" width="164" height="20" rx="10" fill="#dcfce7" stroke="#059669"/>
+  <text x="598" y="227" text-anchor="middle" class="font small" fill="#047857">后台顺序 Flush → L0 SST</text>
+
+  <!-- ==================== BOTTOM: DISK SSTABLE LEVELS ==================== -->
+  <rect x="24" y="246" width="912" height="274" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.4"/>
+  <rect x="38" y="258" width="164" height="22" rx="5" fill="#059669"/>
+  <text x="120" y="273" text-anchor="middle" class="font tag">磁盘层 · 不可变 SSTable</text>
+  <text x="214" y="274" class="font sec-title">Leveled Compaction：从 L0 键重叠 → 逐层归并去重、清理墓碑，容量按 10x 递增</text>
+
+  <!-- L0 -->
+  <text x="40" y="314" class="font box-title" fill="#b45309">Level 0（键区间重叠！）</text>
+  <text x="40" y="330" class="font muted">积压过多会触发写入限速 Stall</text>
+  <g transform="translate(226, 294)">
+    <rect x="0" y="0" width="142" height="38" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+    <text x="71" y="17" text-anchor="middle" class="mono box-title">SST_01 [a, t]</text>
+    <text x="71" y="32" text-anchor="middle" class="font muted">含最新更新与墓碑</text>
+
+    <rect x="154" y="0" width="142" height="38" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+    <text x="225" y="17" text-anchor="middle" class="mono box-title">SST_02 [c, z]</text>
+    <text x="225" y="32" text-anchor="middle" class="font muted">与 SST_01 区间重叠</text>
+
+    <rect x="308" y="0" width="142" height="38" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+    <text x="379" y="17" text-anchor="middle" class="mono box-title">SST_03 [b, m]</text>
+    <text x="379" y="32" text-anchor="middle" class="font muted">点查需逐个探 Bloom</text>
+
+    <rect x="466" y="0" width="224" height="38" rx="6" fill="#ffffff" stroke="#cbd5e1"/>
+    <text x="578" y="17" text-anchor="middle" class="font box-title">每份 SSTable 内部结构：</text>
+    <text x="578" y="32" text-anchor="middle" class="mono small">DataBlocks + Index + Bloom</text>
+  </g>
+
+  <!-- Compaction Arrow L0 -> L1 -->
+  <line x1="450" y1="334" x2="450" y2="362" stroke="#059669" stroke-width="2" marker-end="url(#arr-g)"/>
+  <text x="464" y="352" class="font small" fill="#047857">Compaction 多路归并：保留最新版本号，淘汰旧值</text>
+
+  <!-- L1 -->
+  <text x="40" y="388" class="font box-title" fill="#047857">Level 1（~100 MB）</text>
+  <text x="40" y="404" class="font muted">层内全局有序、零区间重叠</text>
+  <g transform="translate(226, 368)">
+    <rect x="0" y="0" width="164" height="38" rx="6" fill="#d1fae5" stroke="#059669" stroke-width="1.5"/>
+    <text x="82" y="23" text-anchor="middle" class="mono box-title">[a, f)</text>
+    <rect x="174" y="0" width="164" height="38" rx="6" fill="#d1fae5" stroke="#059669" stroke-width="1.5"/>
+    <text x="256" y="23" text-anchor="middle" class="mono box-title">[f, m)</text>
+    <rect x="348" y="0" width="164" height="38" rx="6" fill="#d1fae5" stroke="#059669" stroke-width="1.5"/>
+    <text x="430" y="23" text-anchor="middle" class="mono box-title">[m, t)</text>
+    <rect x="522" y="0" width="168" height="38" rx="6" fill="#d1fae5" stroke="#059669" stroke-width="1.5"/>
+    <text x="606" y="23" text-anchor="middle" class="mono box-title">[t, z]</text>
+  </g>
+
+  <!-- Compaction Arrow L1 -> L2 -->
+  <line x1="450" y1="408" x2="450" y2="434" stroke="#059669" stroke-width="2" marker-end="url(#arr-g)"/>
+  <text x="464" y="425" class="font small" fill="#047857">局部区间归并下推（到达底层即可物理清理墓碑）</text>
+
+  <!-- L2 -->
+  <text x="40" y="460" class="font box-title" fill="#1d4ed8">Level 2（~1 GB → 10x）</text>
+  <text x="40" y="476" class="font muted">存 90% 主体数据，空间放大仅 ~1.1x</text>
+  <g transform="translate(226, 440)">
+    <rect x="0" y="0" width="108" height="38" rx="6" fill="#dbeafe" stroke="#2563eb"/>
+    <text x="54" y="23" text-anchor="middle" class="mono small">[a, c)</text>
+    <rect x="116" y="0" width="108" height="38" rx="6" fill="#dbeafe" stroke="#2563eb"/>
+    <text x="170" y="23" text-anchor="middle" class="mono small">[c, g)</text>
+    <rect x="232" y="0" width="108" height="38" rx="6" fill="#dbeafe" stroke="#2563eb"/>
+    <text x="286" y="23" text-anchor="middle" class="mono small">[g, l)</text>
+    <rect x="348" y="0" width="108" height="38" rx="6" fill="#dbeafe" stroke="#2563eb"/>
+    <text x="402" y="23" text-anchor="middle" class="mono small">[l, q)</text>
+    <rect x="464" y="0" width="108" height="38" rx="6" fill="#dbeafe" stroke="#2563eb"/>
+    <text x="518" y="23" text-anchor="middle" class="mono small">[q, u)</text>
+    <rect x="580" y="0" width="110" height="38" rx="6" fill="#dbeafe" stroke="#2563eb"/>
+    <text x="635" y="23" text-anchor="middle" class="mono small">[u, z]</text>
+  </g>
+
+  <text x="480" y="505" text-anchor="middle" class="font small" fill="#475569">权衡核心：Leveled Compaction（读快、空间省，写放大 ~10–30x）vs Size-Tiered Compaction（写最快，但空间放大可达 2x）</text>
+</svg>

@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 520" width="960" height="520">
+  <defs>
+    <style>
+      .font { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif; }
+      .mono { font-family: "SFMono-Regular", Menlo, Monaco, Consolas, monospace; }
+      .title { font-size: 18px; font-weight: 700; fill: #0f172a; }
+      .subtitle { font-size: 12.5px; fill: #475569; }
+      .col-title { font-size: 14px; font-weight: 700; fill: #0f172a; }
+      .box-title { font-size: 12px; font-weight: 700; fill: #0f172a; }
+      .small { font-size: 11px; fill: #334155; }
+      .badge { font-size: 11px; font-weight: 700; fill: #ffffff; }
+    </style>
+    <marker id="arr-r" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/>
+    </marker>
+    <marker id="arr-a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#d97706"/>
+    </marker>
+    <marker id="arr-g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="960" height="520" rx="14" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+  <text x="28" y="34" class="font title">三大查询执行模型直观对比：火山模型 vs 全量物化 vs 向量化批处理</text>
+  <text x="28" y="54" class="font subtitle">处理 1 亿行 orders 表（Scan → Filter → HashAgg）：在“调用开销”与“CPU 缓存驻留”之间找到最优平衡点</text>
+
+  <!-- ==================== COLUMN 1: VOLCANO ==================== -->
+  <rect x="24" y="74" width="292" height="422" rx="10" fill="#fef2f2" stroke="#fca5a5" stroke-width="1.4"/>
+  <rect x="38" y="88" width="112" height="22" rx="5" fill="#dc2626"/>
+  <text x="94" y="103" text-anchor="middle" class="font badge">Tuple-at-a-Time</text>
+  <text x="38" y="130" class="font col-title">1. 火山模型（Volcano）</text>
+  <text x="38" y="148" class="font small">PG / MySQL 传统骨架：每次只传 1 行</text>
+
+  <rect x="64" y="168" width="212" height="44" rx="7" fill="#ffffff" stroke="#ef4444" stroke-width="1.4"/>
+  <text x="170" y="187" text-anchor="middle" class="font box-title">HashAgg.next()</text>
+  <text x="170" y="203" text-anchor="middle" class="font small">每次拉 1 行更新哈希表</text>
+
+  <line x1="170" y1="212" x2="170" y2="254" stroke="#dc2626" stroke-width="1.8" marker-end="url(#arr-r)"/>
+  <text x="180" y="238" class="font small" fill="#b91c1c">虚函数调用 × 1 亿次</text>
+
+  <rect x="64" y="258" width="212" height="44" rx="7" fill="#ffffff" stroke="#ef4444" stroke-width="1.4"/>
+  <text x="170" y="277" text-anchor="middle" class="font box-title">Filter.next()</text>
+  <text x="170" y="293" text-anchor="middle" class="font small">逐行 if 判断（分支误预测重）</text>
+
+  <line x1="170" y1="302" x2="170" y2="344" stroke="#dc2626" stroke-width="1.8" marker-end="url(#arr-r)"/>
+  <text x="180" y="328" class="font small" fill="#b91c1c">虚函数调用 × 1 亿次</text>
+
+  <rect x="64" y="348" width="212" height="44" rx="7" fill="#ffffff" stroke="#ef4444" stroke-width="1.4"/>
+  <text x="170" y="367" text-anchor="middle" class="font box-title">TableScan.next()</text>
+  <text x="170" y="383" text-anchor="middle" class="font small">每次吐出 1 个 Tuple 对象</text>
+
+  <rect x="38" y="408" width="264" height="74" rx="7" fill="#ffffff" stroke="#fecaca"/>
+  <text x="50" y="427" class="font box-title" fill="#b91c1c">瓶颈账本（1 亿行）：</text>
+  <text x="50" y="445" class="font small">• 跨算子调用：约 3 亿次虚函数分发</text>
+  <text x="50" y="461" class="font small">• 优点：流式省内存，支持 LIMIT 早停</text>
+  <text x="50" y="476" class="font small">• 痛点：难以内联与 SIMD 向量化</text>
+
+  <!-- ==================== COLUMN 2: MATERIALIZATION ==================== -->
+  <rect x="334" y="74" width="292" height="422" rx="10" fill="#fffbeb" stroke="#fcd34d" stroke-width="1.4"/>
+  <rect x="348" y="88" width="130" height="22" rx="5" fill="#d97706"/>
+  <text x="413" y="103" text-anchor="middle" class="font badge">Operator-at-a-Time</text>
+  <text x="348" y="130" class="font col-title">2. 全量物化模型（Materialization）</text>
+  <text x="348" y="148" class="font small">早期 MonetDB：一口气算完整张表</text>
+
+  <rect x="374" y="168" width="212" height="44" rx="7" fill="#ffffff" stroke="#f59e0b" stroke-width="1.4"/>
+  <text x="480" y="187" text-anchor="middle" class="font box-title">TableScan（调 1 次）</text>
+  <text x="480" y="203" text-anchor="middle" class="font small">读出全部 1 亿行列数组</text>
+
+  <line x1="480" y1="212" x2="480" y2="246" stroke="#d97706" stroke-width="1.8" marker-end="url(#arr-a)"/>
+  <rect x="364" y="248" width="232" height="32" rx="5" fill="#fef3c7" stroke="#d97706" stroke-dasharray="4 3"/>
+  <text x="480" y="268" text-anchor="middle" class="font small" fill="#92400e">巨型中间表写入主存 DRAM (360 MB+)</text>
+  <line x1="480" y1="280" x2="480" y2="306" stroke="#d97706" stroke-width="1.8" marker-end="url(#arr-a)"/>
+
+  <rect x="374" y="308" width="212" height="36" rx="7" fill="#ffffff" stroke="#f59e0b" stroke-width="1.4"/>
+  <text x="480" y="330" text-anchor="middle" class="font box-title">Filter（调 1 次）→ 物化全量结果</text>
+
+  <line x1="480" y1="344" x2="480" y2="362" stroke="#d97706" stroke-width="1.8" marker-end="url(#arr-a)"/>
+
+  <rect x="374" y="364" width="212" height="34" rx="7" fill="#ffffff" stroke="#f59e0b" stroke-width="1.4"/>
+  <text x="480" y="385" text-anchor="middle" class="font box-title">HashAgg（调 1 次）→ 聚合输出</text>
+
+  <rect x="348" y="408" width="264" height="74" rx="7" fill="#ffffff" stroke="#fde68a"/>
+  <text x="360" y="427" class="font box-title" fill="#b45309">瓶颈账本（1 亿行）：</text>
+  <text x="360" y="445" class="font small">• 跨算子调用：仅 3 次（函数税归零）</text>
+  <text x="360" y="461" class="font small">• 致命硬伤：中间结果远超 L2/L3 Cache</text>
+  <text x="360" y="476" class="font small">• 反复刷写 DRAM 带宽打满，易 OOM</text>
+
+  <!-- ==================== COLUMN 3: VECTORIZATION ==================== -->
+  <rect x="644" y="74" width="292" height="422" rx="10" fill="#ecfdf5" stroke="#34d399" stroke-width="1.8"/>
+  <rect x="658" y="88" width="122" height="22" rx="5" fill="#059669"/>
+  <text x="719" y="103" text-anchor="middle" class="font badge">Batch-at-a-Time</text>
+  <text x="658" y="130" class="font col-title">3. 向量化模型（现代 OLAP 主力）</text>
+  <text x="658" y="148" class="font small">DuckDB / ClickHouse / Velox 标配</text>
+
+  <rect x="676" y="168" width="228" height="44" rx="7" fill="#ffffff" stroke="#059669" stroke-width="1.5"/>
+  <text x="790" y="187" text-anchor="middle" class="font box-title" fill="#047857">TableScan（按批填 2048～4096 行）</text>
+  <text x="790" y="203" text-anchor="middle" class="font small">延迟物化：先只读过滤列 status / dt</text>
+
+  <line x1="790" y1="212" x2="790" y2="238" stroke="#059669" stroke-width="1.8" marker-end="url(#arr-g)"/>
+
+  <rect x="668" y="242" width="244" height="58" rx="7" fill="#d1fae5" stroke="#059669" stroke-width="1.6"/>
+  <text x="790" y="261" text-anchor="middle" class="font box-title" fill="#065f46">DataChunk（常驻 CPU L1/L2 Cache）</text>
+  <text x="790" y="278" text-anchor="middle" class="mono small">INT64×4096 = 32KB · sel_vec = 8KB</text>
+  <text x="790" y="293" text-anchor="middle" class="font small" fill="#047857">Filter 零拷贝只写命中下标 sel_vec[]</text>
+
+  <line x1="790" y1="300" x2="790" y2="334" stroke="#059669" stroke-width="1.8" marker-end="url(#arr-g)"/>
+  <text x="800" y="321" class="font small" fill="#047857">仅 2.4 万次批调用</text>
+
+  <rect x="676" y="338" width="228" height="54" rx="7" fill="#ffffff" stroke="#059669" stroke-width="1.5"/>
+  <text x="790" y="357" text-anchor="middle" class="font box-title" fill="#047857">HashAgg（按 sel_vec 紧循环）</text>
+  <text x="790" y="373" text-anchor="middle" class="font small">仅对命中行回取 amount 列并原地复用</text>
+  <text x="790" y="387" text-anchor="middle" class="font small">同一块 DataChunk 内存进入下一批</text>
+
+  <rect x="658" y="408" width="264" height="74" rx="7" fill="#ffffff" stroke="#a7f3d0"/>
+  <text x="670" y="427" class="font box-title" fill="#047857">完美折中账本（1 亿行）：</text>
+  <text x="670" y="445" class="font small">• 调度压低 4,000 倍，全程 SIMD 满速</text>
+  <text x="670" y="461" class="font small">• 活跃数据锁死 L1/L2，远离 DRAM 墙</text>
+  <text x="670" y="476" class="font small">• 天然支持 LIMIT 早停与延迟物化</text>
+</svg>

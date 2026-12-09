@@ -102,7 +102,9 @@ MergeTree 家族的根本区别，不是功能多少，而是“把什么语义�
 
 ClickHouse 中很多表只写 `ORDER BY`，而不显式写 `PRIMARY KEY`。在大量场景里，`PRIMARY KEY` 默认就是 `ORDER BY` 的前缀或等价定义。更重要的是：ClickHouse 的主键不是 OLTP 式逐行精确定位索引，而是服务于稀疏索引与范围裁剪。
 
-因此，理解 ClickHouse 主键时要把重点从“能不能秒查一行”转成“能不能迅速缩小扫描范围”。
+因此，理解 ClickHouse 主键时要把重点从“能不能秒查一行”转成“能不能迅速缩小扫描范围”。下面这张图直观展示了 `primary.idx`（每 8,192 行 1 条 Mark 常驻内存）如何经由 `.mrk2` 偏移映射精准定位到 `.bin` 压缩列块并裁掉绝大部分无关 Granule：
+
+![ClickHouse MergeTree 稀疏主键索引定位 Granule 全链路](../assets/diagrams/clickhouse-mergetree-sparse-index.svg)
 
 ### 3.2.3 PARTITION BY 不是查询优化主按钮
 

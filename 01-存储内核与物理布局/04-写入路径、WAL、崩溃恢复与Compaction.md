@@ -192,6 +192,10 @@ Compaction 的职责包括：
 3. 控制层级结构。
 4. 降低点查和范围查要探测的文件数。
 
+把前面讲过的 WAL、Active/Immutable MemTable、Flush 与 Leveled Compaction 串成一张端到端图，就能完整看清 LSM 写路径如何把随机写化成顺序追加、再靠后台逐层归并还账：
+
+![LSM-Tree 全链路架构：顺序 WAL 写入、MemTable 刷盘与多层 SSTable Compaction](../assets/diagrams/lsm-write-flush-compaction.svg)
+
 ### 4.5.2 分层压实 (Leveled Compaction) 与分层堆叠压实 (Tiered Compaction) 的差异与算账
 
 Leveled Compaction（如 RocksDB 默认策略）要求除 L0 外每一层内部 SSTable 的键范围互不重叠，且每层容量按 10 倍递增（如 L1 = 100 MB、L2 = 1 GB、L3 = 10 GB）：**读放大极低**（每层最多查 1 个文件），但同一条数据在逐层下沉中可能被反复重写 **10～30 次（写放大高）**。Size-Tiered / Universal Compaction（如 Cassandra 早期默认策略）则把大小相近的 4 个文件合并成一个 4 倍大的文件，**写放大较低**，但合并瞬间可能同时存在新旧大文件（**空间放大可达 $2\times$**），且不同层级间键范围大量重叠导致读放大更高。

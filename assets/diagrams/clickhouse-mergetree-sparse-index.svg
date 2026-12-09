@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 520" width="960" height="520">
+  <defs>
+    <style>
+      .font { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif; }
+      .mono { font-family: "SFMono-Regular", Menlo, Monaco, Consolas, monospace; }
+      .title { font-size: 18px; font-weight: 700; fill: #0f172a; }
+      .subtitle { font-size: 12.5px; fill: #475569; }
+      .sec-title { font-size: 14px; font-weight: 700; fill: #0f172a; }
+      .tag { font-size: 11.5px; font-weight: 700; fill: #ffffff; }
+      .box-title { font-size: 12px; font-weight: 700; fill: #0f172a; }
+      .small { font-size: 11px; fill: #334155; }
+      .muted { font-size: 10.5px; fill: #64748b; }
+    </style>
+    <marker id="arr-b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arr-g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="960" height="520" rx="14" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+  <text x="28" y="34" class="font title">ClickHouse MergeTree 稀疏主键索引定位 Granule 全链路</text>
+  <text x="28" y="54" class="font subtitle">不按行建 B+Tree，而是每 8,192 行抽 1 条 Mark 常驻内存：primary.idx 二分裁剪 → .mrk2 偏移映射 → .bin 列块精准读盘</text>
+
+  <!-- Query Banner -->
+  <rect x="24" y="72" width="912" height="36" rx="8" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.3"/>
+  <text x="40" y="95" class="mono box-title" fill="#1d4ed8">查询：SELECT SUM(amount) FROM events WHERE tenant_id = 102 AND ts &gt;= '2026-03-02'</text>
+  <text x="724" y="95" class="font small" fill="#1e40af">排序键 ORDER BY (tenant_id, ts)</text>
+
+  <!-- ==================== COL 1: primary.idx ==================== -->
+  <rect x="24" y="124" width="268" height="316" rx="10" fill="#f8fafc" stroke="#2563eb" stroke-width="1.5"/>
+  <rect x="38" y="136" width="114" height="22" rx="5" fill="#2563eb"/>
+  <text x="95" y="151" text-anchor="middle" class="font tag">1. primary.idx</text>
+  <text x="160" y="152" class="font small" fill="#1e40af">常驻内存（极小）</text>
+  <text x="38" y="176" class="font small">每 8,192 行只记第 1 行排序键：</text>
+
+  <g transform="translate(38, 188)">
+    <rect x="0" y="0" width="240" height="36" rx="6" fill="#f1f5f9" stroke="#94a3b8" stroke-dasharray="4 3"/>
+    <text x="12" y="15" class="mono small" fill="#64748b">Mark 0: (tenant=100, 03-01)</text>
+    <text x="12" y="30" class="font muted">× 裁剪跳过（&lt; 102）</text>
+
+    <rect x="0" y="44" width="240" height="36" rx="6" fill="#f1f5f9" stroke="#94a3b8" stroke-dasharray="4 3"/>
+    <text x="12" y="59" class="mono small" fill="#64748b">Mark 1: (tenant=101, 03-05)</text>
+    <text x="12" y="74" class="font muted">× 裁剪跳过（&lt; 102）</text>
+
+    <rect x="0" y="88" width="240" height="40" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="1.8"/>
+    <text x="12" y="105" class="mono box-title" fill="#1d4ed8">Mark 2: (tenant=102, 03-01)</text>
+    <text x="12" y="121" class="font small" fill="#1e40af">✓ 命中区间！可能含 03-02+</text>
+
+    <rect x="0" y="136" width="240" height="40" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="1.8"/>
+    <text x="12" y="153" class="mono box-title" fill="#1d4ed8">Mark 3: (tenant=102, 03-03)</text>
+    <text x="12" y="169" class="font small" fill="#1e40af">✓ 命中区间！需要扫描</text>
+
+    <rect x="0" y="184" width="240" height="36" rx="6" fill="#f1f5f9" stroke="#94a3b8" stroke-dasharray="4 3"/>
+    <text x="12" y="199" class="mono small" fill="#64748b">Mark 4: (tenant=105, 03-01)</text>
+    <text x="12" y="214" class="font muted">× 裁剪跳过（&gt; 102）</text>
+  </g>
+
+  <!-- Arrow 1 -> 2 -->
+  <line x1="292" y1="316" x2="328" y2="316" stroke="#2563eb" stroke-width="2.2" marker-end="url(#arr-b)"/>
+
+  <!-- ==================== COL 2: .mrk2 ==================== -->
+  <rect x="334" y="124" width="268" height="316" rx="10" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.5"/>
+  <rect x="348" y="136" width="124" height="22" rx="5" fill="#d97706"/>
+  <text x="410" y="151" text-anchor="middle" class="font tag">2. amount.mrk2</text>
+  <text x="480" y="152" class="font small" fill="#92400e">双层偏移映射</text>
+  <text x="348" y="176" class="font small">把 Mark 编号翻译为磁盘压缩块地址：</text>
+
+  <g transform="translate(348, 188)">
+    <rect x="0" y="0" width="240" height="78" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-dasharray="4 3"/>
+    <text x="120" y="34" text-anchor="middle" class="font muted">Mark 0 / Mark 1 偏移</text>
+    <text x="120" y="54" text-anchor="middle" class="font muted">跳过不读</text>
+
+    <rect x="0" y="88" width="240" height="88" rx="7" fill="#fef3c7" stroke="#d97706" stroke-width="1.8"/>
+    <text x="12" y="108" class="mono box-title" fill="#b45309">Mark 2 → (块偏移 128KB, 块内 0B)</text>
+    <text x="12" y="130" class="mono box-title" fill="#b45309">Mark 3 → (块偏移 128KB, 块内 32KB)</text>
+    <text x="12" y="156" class="font small" fill="#92400e">每条 Mark 含两级定位：</text>
+    <text x="12" y="170" class="font small" fill="#92400e">① 压缩块文件偏移 ② 解压后行偏移</text>
+
+    <rect x="0" y="184" width="240" height="36" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-dasharray="4 3"/>
+    <text x="120" y="206" text-anchor="middle" class="font muted">Mark 4 偏移 → 跳过不读</text>
+  </g>
+
+  <!-- Arrow 2 -> 3 -->
+  <line x1="602" y1="316" x2="638" y2="316" stroke="#059669" stroke-width="2.2" marker-end="url(#arr-g)"/>
+
+  <!-- ==================== COL 3: .bin ==================== -->
+  <rect x="644" y="124" width="292" height="316" rx="10" fill="#ecfdf5" stroke="#059669" stroke-width="1.5"/>
+  <rect x="658" y="136" width="124" height="22" rx="5" fill="#059669"/>
+  <text x="720" y="151" text-anchor="middle" class="font tag">3. amount.bin</text>
+  <text x="792" y="152" class="font small" fill="#047857">列压缩数据文件</text>
+  <text x="658" y="176" class="font small">仅 seek 读取命中 Granule（其他列零 IO）：</text>
+
+  <g transform="translate(658, 188)">
+    <rect x="0" y="0" width="264" height="78" rx="6" fill="#ffffff" stroke="#94a3b8" stroke-dasharray="4 3"/>
+    <text x="132" y="34" text-anchor="middle" class="font muted">LZ4 压缩块 #0（Granule 0..1）</text>
+    <text x="132" y="54" text-anchor="middle" class="font small" fill="#dc2626">完全不从磁盘读取</text>
+
+    <rect x="0" y="88" width="264" height="88" rx="7" fill="#d1fae5" stroke="#059669" stroke-width="1.8"/>
+    <text x="132" y="109" text-anchor="middle" class="font box-title" fill="#065f46">LZ4 压缩块 #1（Offset = 128 KB）</text>
+    <rect x="12" y="120" width="114" height="44" rx="5" fill="#ffffff" stroke="#16a34a"/>
+    <text x="69" y="139" text-anchor="middle" class="mono small">Granule 2</text>
+    <text x="69" y="155" text-anchor="middle" class="font muted">8,192 行 ✓</text>
+    <rect x="138" y="120" width="114" height="44" rx="5" fill="#ffffff" stroke="#16a34a"/>
+    <text x="195" y="139" text-anchor="middle" class="mono small">Granule 3</text>
+    <text x="195" y="155" text-anchor="middle" class="font muted">8,192 行 ✓</text>
+
+    <rect x="0" y="184" width="264" height="36" rx="6" fill="#ffffff" stroke="#94a3b8" stroke-dasharray="4 3"/>
+    <text x="132" y="206" text-anchor="middle" class="font muted">LZ4 压缩块 #2（Granule 4..）→ 跳过</text>
+  </g>
+
+  <!-- Footer Summary -->
+  <rect x="24" y="454" width="912" height="48" rx="8" fill="#f8fafc" stroke="#cbd5e1"/>
+  <text x="480" y="475" text-anchor="middle" class="font box-title">算笔内存账：10 亿行表按每 8,192 行 1 条 Mark 计算，primary.idx 仅约 12.2 万条（几 MB 即可全量常驻内存！）</text>
+  <text x="480" y="493" text-anchor="middle" class="font small" fill="#475569">设计铁律：把高频过滤且低基数的列放 ORDER BY 前缀（如 tenant_id），高基数范围列（ts）放其后，才能把 Granule 裁到最小</text>
+</svg>

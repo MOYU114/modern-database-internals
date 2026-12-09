@@ -256,6 +256,8 @@ WHERE o.amount > t.avg_amt;
 
 看看 **G6** 里的 `Join(G3, G2)`：区区一条卡片，就已经打包了 `G3` 里所有逻辑/物理变体与 `G2` 里所有变体的笛卡尔积。原本 12 种逻辑树叠加上物理算法和 `Exchange` 能膨胀到数千棵树，在 Memo 里仅仅占了 **7 个抽屉**！
 
+![Cascades 优化器内核：Memo 压缩图纸墙、分支定界剪枝与 Enforcer](../assets/diagrams/cascades-memo-search.svg)
+
 接下来，Cascades 从根节点自顶向下发任务栈搜索，并靠 **分支定界剪枝（Branch-and-Bound）** 实时止损——**如果第一条路总共只要 1,200 块，另一条路刚走到一半就花了 1,350 块，哪怕后半段白送也不可能赢，当场砍掉不看！**
 
 ```mermaid
