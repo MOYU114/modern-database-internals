@@ -47,7 +47,7 @@
 
 | 对比维度 | 嵌套循环（NLJ / Index NLJ） | 排序归并（Sort-Merge Join） | 哈希连接（Hash Join） |
 | --- | --- | --- | --- |
-| **典型时间复杂度** | 无索引 $O(|R|\cdot|S|)$；有索引 $O(|R|\log|S|)$ | 无序 $O(N\log N)$；已有序 $O(|R|+|S|)$ | **$O(|R| + |S|)$**（均摊单遍） |
+| **典型时间复杂度** | 无索引 $O(\lvert R \rvert \cdot \lvert S \rvert)$；有索引 $O(\lvert R \rvert \log \lvert S \rvert)$ | 无序 $O(N\log N)$；已有序 $O(\lvert R \rvert + \lvert S \rvert)$ | **$O(\lvert R \rvert + \lvert S \rvert)$**（均摊单遍） |
 | **支持非等值条件（`<`、`BETWEEN`）** | **支持**（任意连接谓词） | 部分支持（范围区间） | **仅限等值连接（`=`）** |
 | **内存占用特征** | 极低（无需建大表） | 极省（支持外排归并） | 需装下 Build 端哈希表（超限需 Spill） |
 | **输出是否有序** | 保留外表顺序 | **天然按连接键有序** | 无序 |
@@ -362,11 +362,11 @@ Exchange Sender 按同一套规则 hash(user_id) % 3 分拣发包：
 
 拿一个 **16 节点（$N = 16$）** 集群跑 `orders ⋈ dim_table` 算笔硬账（事实表 $|R| = 100\text{ GB}$，维表 $|S|$ 随场景变化）：
 
-| 分布式 Join 策略 | 通信方式 | 总跨节点网络流量估算 | 典型算账示例（$N = 16, |R| = 100\text{ GB}$） | 最佳适用边界 |
+| 分布式 Join 策略 | 通信方式 | 总跨节点网络流量估算 | 典型算账示例（$N = 16, \lvert R \rvert = 100\text{ GB}$） | 最佳适用边界 |
 | --- | --- | --- | --- | --- |
-| **Broadcast Join** | 右表全量广播到左表每个节点，左表不动 | $(N - 1) \times |S|$ | 若 $|S| = 50\text{ MB}$，仅传 **750 MB**；若误判 $|S| = 5\text{ GB}$，暴增至 **75 GB** 且单机 OOM | 过滤后极小维表（通常 $< 100\text{ MB}$）关联超大事实表 |
-| **Hash Shuffle Join** | 左右两表均按 `hash(join_key)` 重分布 | $\frac{N - 1}{N} \times (|R| + |S|)$ | 若 $|S| = 20\text{ GB}$，总流量约 **112.5 GB** | 双大表关联的通用兜底方案，需防热点 Key 倾斜 |
-| **Bucket Shuffle Join** | 左表不动，仅将右表按左表物理分桶规则定向发送 | $\approx |S|$ | 若 $|S| = 5\text{ GB}$，仅传 **5 GB**（仅为 Broadcast 的 $1/15$） | 左表已按 Join Key 分桶（Apache Doris / StarRocks 特色），右表规模中等 |
+| **Broadcast Join** | 右表全量广播到左表每个节点，左表不动 | $(N - 1) \times \lvert S \rvert$ | 若 $\lvert S \rvert = 50\text{ MB}$，仅传 **750 MB**；若误判 $\lvert S \rvert = 5\text{ GB}$，暴增至 **75 GB** 且单机 OOM | 过滤后极小维表（通常 $< 100\text{ MB}$）关联超大事实表 |
+| **Hash Shuffle Join** | 左右两表均按 `hash(join_key)` 重分布 | $\frac{N - 1}{N} \times (\lvert R \rvert + \lvert S \rvert)$ | 若 $\lvert S \rvert = 20\text{ GB}$，总流量约 **112.5 GB** | 双大表关联的通用兜底方案，需防热点 Key 倾斜 |
+| **Bucket Shuffle Join** | 左表不动，仅将右表按左表物理分桶规则定向发送 | $\approx \lvert S \rvert$ | 若 $\lvert S \rvert = 5\text{ GB}$，仅传 **5 GB**（仅为 Broadcast 的 $1/15$） | 左表已按 Join Key 分桶（Apache Doris / StarRocks 特色），右表规模中等 |
 | **Colocate Join** | 两表建表时绑定同一 Colocate Group（同分桶数、同分布列、同副本落点） | **0 字节** | **0 GB**（完全本地化内存 Join） | 高频固定关联的大表对（如 `orders` 与 `order_items` 均按 `order_id` 分桶） |
 
 选对拓扑之后，现代引擎还在 Exchange 传输层叠加了四项瘦身与防卡顿标配：

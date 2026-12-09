@@ -100,7 +100,7 @@ WHERE tablename = 'car_orders' AND attname IN ('brand', 'amount');
 | **范围过滤 `a <= col <= b`** | 全覆盖等深桶占比之和 + 边界桶内线性插值 $\frac{x - \text{low}}{\text{high} - \text{low}} \cdot \frac{1}{B}$ | 单个直方图桶内部**均匀分布** |
 | **合取 `P1 AND P2`** | $S(P_1 \land P_2) = S(P_1) \cdot S(P_2)$ | **列间相互独立假设**（头号杀手！） |
 | **析取 `P1 OR P2`** | $S(P_1 \lor P_2) = S(P_1) + S(P_2) - S(P_1) \cdot S(P_2)$ | 列间相互独立假设 |
-| **等值连接 `A ⋈ B`（`A.k = B.k`）** | $\text{Card}(A \bowtie B) \approx \frac{|A| \cdot |B|}{\max(\text{NDV}(A.k), \text{NDV}(B.k))}$ | **值域包含假设**（小 NDV 键全落在大 NDV 键内）与键均匀分布 |
+| **等值连接 `A ⋈ B`（`A.k = B.k`）** | $\text{Card}(A \bowtie B) \approx \frac{\lvert A \rvert \cdot \lvert B \rvert}{\max(\text{NDV}(A.k), \text{NDV}(B.k))}$ | **值域包含假设**（小 NDV 键全落在大 NDV 键内）与键均匀分布 |
 
 > **小直觉**：为什么等值连接的分母是 $\max(\text{NDV}(A.k), \text{NDV}(B.k))$？拿订单表 $A$（外键 $\text{NDV}=100$ 万）关联用户表 $B$（主键 $\text{NDV}=100$ 万，每用户 1 行）试一下：每条订单在 $B$ 里命中 1 行的概率是 $\frac{1}{100\text{ 万}}$，套进公式算出 $|A| \cdot |B| / 10^6 = |A|$，刚好严丝合缝。
 
