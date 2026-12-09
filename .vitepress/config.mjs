@@ -1,4 +1,5 @@
 import { withMermaid } from 'vitepress-plugin-mermaid'
+import markdownItCjkFriendly from 'markdown-it-cjk-friendly'
 
 // 默认根路径 '/' 适配 Vercel / Cloudflare Pages 与自定义域名；
 // GitHub Pages 工作流通过环境变量 VITEPRESS_BASE=/modern-database-internals/ 自动注入子路径。
@@ -14,7 +15,10 @@ export default withMermaid({
 
   markdown: {
     math: true,
-    lineNumbers: false
+    lineNumbers: false,
+    config(md) {
+      md.use(markdownItCjkFriendly)
+    }
   },
 
   mermaid: {},
