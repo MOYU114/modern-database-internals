@@ -140,6 +140,6 @@
 
   <!-- Footer Tradeoff Bar -->
   <rect x="24" y="464" width="912" height="58" rx="8" fill="#f8fafc" stroke="#cbd5e1"/>
-  <text x="40" y="486" class="font box-title">三大核心旋钮权衡：M（单点最大连边数，越大图越稠密、内存越大）· efConstruction（建图搜索宽度）· efSearch（查询候选宽度，越大 Recall 越高、延迟越长）</text>
+  <text x="40" y="486" class="font box-title">三大旋钮：M（单点最大连边数，越大图越稠密、内存越大）· efConstruction（建图宽度）· efSearch（查询宽度，越大 Recall 越高）</text>
   <text x="40" y="507" class="font small" fill="#475569">工程现实：1 亿条 768 维向量建 HNSW（M=16）常需约 300+ GB 内存；删改通常先打 Tombstone，持续修改会劣化图连通性，需后台定时重建/Compaction</text>
 </svg>

@@ -126,6 +126,6 @@
     <text x="468" y="22" class="font box-title" fill="#065f46">角色 B：直接驱动亚秒级“实时分析报表”（流式聚合 / 增量物化视图）</text>
     <text x="468" y="44" class="font small">• 亿级 UV 实时去重：按分钟预存 12 KB HLL，查任意 7/30 天只需 max() 秒合</text>
     <text x="468" y="64" class="font small">• 实时 P95/P99 分位：用等深桶变体 T-Digest / DDSketch 流式合并，免全量排序</text>
-    <text x="468" y="84" class="font small">• 实时 Top-K 热榜：用 MCV / Space-Saving / Count-Min Sketch 恒定内存追踪热点</text>
+    <text x="468" y="84" class="font small">• 实时 Top-K 热榜：MCV / Space-Saving / Count-Min 恒定内存追踪热点</text>
   </g>
 </svg>

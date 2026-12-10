@@ -119,7 +119,7 @@
 
   <rect x="508" y="388" width="410" height="86" rx="7" fill="#ffffff" stroke="#a7f3d0"/>
   <text x="520" y="408" class="font box-title" fill="#047857">虚拟节点带来的三重架构红利：</text>
-  <text x="520" y="428" class="font small">• 路由极快：所有虚节点按哈希值排序，收到 user:42 (310) 二分秒定 N3#1 (350)</text>
+  <text x="520" y="428" class="font small">• 路由极快：虚节点排序，user:42 (310) 二分秒定 N3#1 (350)</text>
   <text x="520" y="446" class="font small">• 宕机分摊：若 N3 宕机，其 150 个碎区间均匀分摊给 N1 与 N2（各仅增 ~16%）</text>
   <text x="520" y="464" class="font small">• 异构机器加权：高配机挂 300 虚节点、低配机挂 100 虚节点，天然按算力分流</text>
 </svg>

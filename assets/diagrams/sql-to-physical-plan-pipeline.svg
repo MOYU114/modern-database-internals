@@ -24,7 +24,7 @@
 
   <rect x="0" y="0" width="960" height="560" rx="14" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
   <text x="28" y="34" class="font title">一条 SQL 的完整生命周期：6 步前端编译管线与 9 层算子规划树</text>
-  <text x="28" y="54" class="font subtitle">SQL 书写以 SELECT 开头，而 Planner 必须按数据流自底向上建树（FROM → JOIN → WHERE → GROUP BY → HAVING → WINDOW → SELECT → DISTINCT → TOP-N）</text>
+  <text x="28" y="54" class="font subtitle">SQL 以 SELECT 开头，而 Planner 按数据流自底向上建树（FROM → JOIN → WHERE → GROUP BY → HAVING → WINDOW → SELECT → TOP-N）</text>
 
   <!-- ==================== TOP: 6-STEP COMPILATION PIPELINE ==================== -->
   <rect x="24" y="72" width="912" height="132" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.3"/>

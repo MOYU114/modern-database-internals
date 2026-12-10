@@ -108,8 +108,8 @@
   <rect x="24" y="438" width="912" height="100" rx="10" fill="#faf5ff" stroke="#d8b4fe" stroke-width="1.4"/>
   <rect x="38" y="450" width="84" height="22" rx="5" fill="#7c3aed"/>
   <text x="80" y="465" text-anchor="middle" class="font layer-tag">第 4 层 · 算子</text>
-  <text x="134" y="466" class="font layer-title">单机内存与外存算子分区（Radix / Two-Level / Grace Spill）</text>
-  <text x="562" y="466" class="font small">目标：把超大数据切进 CPU L2 Cache 或按桶落盘防 OOM</text>
+  <text x="134" y="466" class="font layer-title">单机内存/外存算子分区（Radix / Two-Level / Spill）</text>
+  <text x="530" y="466" class="font small">目标：切进 CPU L2 Cache 消 Miss，或按桶落盘防 OOM</text>
 
   <g transform="translate(38, 482)">
     <rect x="0" y="0" width="278" height="40" rx="6" fill="#f3e8ff" stroke="#7c3aed" stroke-width="1.4"/>

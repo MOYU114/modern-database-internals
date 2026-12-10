@@ -72,7 +72,7 @@
   <rect x="24" y="228" width="912" height="162" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.4"/>
   <rect x="38" y="240" width="212" height="22" rx="5" fill="#7c3aed"/>
   <text x="144" y="255" text-anchor="middle" class="font tag">ReadView 事务 ID 坐标轴裁决法</text>
-  <text x="262" y="256" class="font sec-title">以 RR 视图为例：min_trx_id = 101 · m_ids = [101, 102] · max_trx_id = 104 · creator = 102</text>
+  <text x="262" y="256" class="font sec-title">RR 视图：min=101 · m_ids=[101, 102] · max=104 · creator=102</text>
 
   <!-- 3 Colored Zones on Number Line -->
   <g transform="translate(46, 278)">
