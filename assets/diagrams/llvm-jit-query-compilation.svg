@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 510" width="960" height="510">
+  <defs>
+    <style>
+      .font { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif; }
+      .mono { font-family: "SFMono-Regular", Menlo, Monaco, Consolas, monospace; }
+      .title { font-size: 18px; font-weight: 700; fill: #0f172a; }
+      .subtitle { font-size: 12.5px; fill: #475569; }
+      .sec-title { font-size: 14px; font-weight: 700; fill: #0f172a; }
+      .tag { font-size: 11px; font-weight: 700; fill: #ffffff; }
+      .box-title { font-size: 12px; font-weight: 700; fill: #0f172a; }
+      .small { font-size: 11px; fill: #334155; }
+      .muted { font-size: 10.5px; fill: #64748b; }
+    </style>
+    <marker id="arr-b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arr-g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="960" height="510" rx="14" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+  <text x="28" y="34" class="font title">数据库里的 LLVM JIT（即时编译）到底是怎么工作的？</text>
+  <text x="28" y="54" class="font subtitle">无需调用外部 clang 进程：数据库直接内嵌 LLVM 编译库，把刚收到的 SQL 计划在内存中即时翻译成 CPU 原生机器码并调用</text>
+
+  <!-- ==================== TOP: AOT VS JIT ==================== -->
+  <rect x="24" y="72" width="446" height="114" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.3"/>
+  <rect x="38" y="84" width="144" height="22" rx="5" fill="#64748b"/>
+  <text x="110" y="99" text-anchor="middle" class="font tag">AOT 预先编译（传统）</text>
+  <text x="192" y="100" class="font box-title">数据库发布前就把二进制编死</text>
+  <text x="38" y="126" class="font small">• 发布时根本不知道用户以后会建什么表、写什么公式</text>
+  <text x="38" y="146" class="font small">• 只能写通用解释代码：到处是 switch(type)、虚函数和临时列</text>
+  <text x="38" y="166" class="font small">• 优点：零启动延迟 ｜ 缺点：复杂嵌套表达式中间读写开销高</text>
+
+  <rect x="490" y="72" width="446" height="114" rx="10" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.5"/>
+  <rect x="504" y="84" width="154" height="22" rx="5" fill="#2563eb"/>
+  <text x="581" y="99" text-anchor="middle" class="font tag">JIT 即时编译（运行时）</text>
+  <text x="668" y="100" class="font box-title" fill="#1d4ed8">收到 SQL 当场生成专属机器码</text>
+  <text x="504" y="126" class="font small">• 此时表 Schema、列类型、常量和公式全部已知，直接写死硬编码</text>
+  <text x="504" y="146" class="font small">• 数据留在 CPU 寄存器一口气算完，消灭类型分发与中间数组</text>
+  <text x="504" y="166" class="font small">• 常见同类：JVM HotSpot JIT、Chrome V8 JIT、ClickHouse/PG LLVM</text>
+
+  <!-- ==================== MIDDLE: 4-STAGE LLVM PIPELINE ==================== -->
+  <rect x="24" y="202" width="912" height="206" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.4"/>
+  <rect x="38" y="214" width="176" height="22" rx="5" fill="#059669"/>
+  <text x="126" y="229" text-anchor="middle" class="font tag">数据库进程内嵌 LLVM 流水线</text>
+  <text x="226" y="230" class="font sec-title">以表达式 net_rev = amount * (1.0 - discount) 为例，全流程纯内存完成（10～50 ms）</text>
+
+  <g transform="translate(38, 250)">
+    <!-- Stage 1: Frontend / IRBuilder -->
+    <rect x="0" y="0" width="194" height="140" rx="8" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5"/>
+    <text x="97" y="20" text-anchor="middle" class="font box-title" fill="#1d4ed8">1. 数据库自当“前端”</text>
+    <text x="97" y="38" text-anchor="middle" class="font small">produce/consume 遍历计划</text>
+    <rect x="10" y="48" width="174" height="80" rx="5" fill="#ffffff" stroke="#bfdbfe"/>
+    <text x="18" y="66" class="mono small" fill="#1e40af">IRBuilder 直接拼出</text>
+    <text x="18" y="84" class="mono small">SQL 物理算子 + 表达式</text>
+    <text x="18" y="102" class="mono small">常量/类型全部写死</text>
+    <text x="18" y="120" class="font muted">（不生成 C++ 源文件）</text>
+
+    <line x1="194" y1="70" x2="222" y2="70" stroke="#2563eb" stroke-width="2" marker-end="url(#arr-b)"/>
+
+    <!-- Stage 2: LLVM IR -->
+    <rect x="228" y="0" width="210" height="140" rx="8" fill="#faf5ff" stroke="#7c3aed" stroke-width="1.5"/>
+    <text x="333" y="20" text-anchor="middle" class="font box-title" fill="#6b21a8">2. 内存生成 LLVM IR</text>
+    <text x="333" y="38" text-anchor="middle" class="font small">跨架构强类型中间表示</text>
+    <rect x="10" y="48" width="190" height="80" rx="5" fill="#ffffff" stroke="#d8b4fe"/>
+    <text x="18" y="66" class="mono muted">%1 = fsub double 1.0, %disc</text>
+    <text x="18" y="84" class="mono muted">%2 = fmul double %amt, %1</text>
+    <text x="18" y="102" class="mono muted">%3 = fadd double %sum, %2</text>
+    <text x="18" y="120" class="font small" fill="#6b21a8">全程虚拟寄存器，无中间列</text>
+
+    <line x1="438" y1="70" x2="466" y2="70" stroke="#2563eb" stroke-width="2" marker-end="url(#arr-b)"/>
+
+    <!-- Stage 3: Middle-end + ORC JIT -->
+    <rect x="472" y="0" width="204" height="140" rx="8" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+    <text x="574" y="20" text-anchor="middle" class="font box-title" fill="#b45309">3. LLVM 优化 + ORC JIT</text>
+    <text x="574" y="38" text-anchor="middle" class="font small">复用世界顶级编译器后端</text>
+    <rect x="10" y="48" width="184" height="80" rx="5" fill="#ffffff" stroke="#fde68a"/>
+    <text x="18" y="66" class="font small">• 中端 Pass：内联 / 死码消除</text>
+    <text x="18" y="84" class="font small">• 循环展开 / 常量传播</text>
+    <text x="18" y="102" class="font small">• 后端：按宿主机 CPU 直出</text>
+    <text x="18" y="120" class="mono small" fill="#92400e">  x86-64 AVX2 / ARM64 指令</text>
+
+    <line x1="676" y1="70" x2="704" y2="70" stroke="#059669" stroke-width="2" marker-end="url(#arr-g)"/>
+
+    <!-- Stage 4: Exec Memory Page -->
+    <rect x="710" y="0" width="174" height="140" rx="8" fill="#dcfce7" stroke="#059669" stroke-width="1.8"/>
+    <text x="797" y="20" text-anchor="middle" class="font box-title" fill="#065f46">4. 拿到函数指针直跑</text>
+    <text x="797" y="38" text-anchor="middle" class="font small">写入可执行内存页 (RX)</text>
+    <rect x="10" y="48" width="154" height="80" rx="5" fill="#ffffff" stroke="#86efac"/>
+    <text x="18" y="66" class="mono small" fill="#047857">fn_ptr = jit.lookup()</text>
+    <text x="18" y="84" class="mono small">fn_ptr(morsel, ht);</text>
+    <text x="18" y="103" class="font small" fill="#065f46">像原生手写 C++ 一样</text>
+    <text x="18" y="120" class="font small" fill="#065f46">全速扫过 1 亿行数据！</text>
+  </g>
+
+  <!-- ==================== BOTTOM: COST BOUNDARY ==================== -->
+  <rect x="24" y="424" width="912" height="68" rx="8" fill="#fffbeb" stroke="#fcd34d" stroke-width="1.3"/>
+  <text x="40" y="447" class="font box-title" fill="#b45309">为什么工业界不把所有 SQL 都丢给 LLVM？（关键权衡）</text>
+  <text x="40" y="467" class="font small">• 第 3 步优化编译固定花费 10～200 ms：短查询（0.8 ms 就能跑完）开 JIT 反而变慢 30 倍；大查询（扫描亿行）或高频复用模板编译一次可省数百毫秒！</text>
+  <text x="40" y="483" class="font small">• 因此 PostgreSQL（jit_above_cost）与 ClickHouse（min_count_to_compile_expression）都设置了触发门槛，并缓存编译后的机器码按需复用。</text>
+</svg>

@@ -202,7 +202,22 @@ __device__ __inline__ float warp_reduce_sum(float val) {
 
 到这里，单个算子已经快到贴近硬件极限了。那为什么学术界（HyPer / Umbra）和工业界（ClickHouse / Photon / PostgreSQL）还要大费周章引入 **LLVM JIT 查询编译**？
 
-看一条稍复杂一点的分析 SQL：
+在聊数据库怎么用它之前，先把名字拆开讲透——**它到底是不是 LLVM 这个编译器的“即时编译（Just-In-Time）”？**
+
+### 3.4.1 先把概念讲明白：什么是 LLVM？什么是 JIT（即时编译）？
+
+**是的，正是 LLVM 编译器基础设施的即时编译能力！** 拆成三个词立刻看清本质：
+
+1. **JIT（Just-In-Time Compilation，即时编译）**：平时写 C/C++ 是 **AOT（Ahead-of-Time，预先编译）**——程序发布前就已经编译成了固定的机器码；而 **JIT 是在程序运行过程中，把刚刚收到的动态代码（比如 JVM 里的 Java 字节码、浏览器 V8 里的 JS，或者数据库刚刚收到的那条 SQL 计划）当场在内存里编成宿主机原生 CPU 机器码，再拿函数指针直接跳进去执行**。
+2. **LLVM（模块化编译器基础设施）**：Clang、Rust、Swift 底层共用的明星编译器框架。它把编译过程优雅地拆成三段：**前端（把不同语言翻译成统一的中间表示 LLVM IR）→ 优化器（中端 Pass：内联、死代码消除、常量传播、循环展开）→ 后端（针对 x86-64 / ARM64 生成极致机器码）**。
+3. **数据库里的 LLVM JIT（ORC JIT / MCJIT）**：数据库**并不是**把 SQL 拼成 `.cpp` 文件再去启动外部 `clang` 进程（启动进程和磁盘 I/O 太慢了），而是**直接把 LLVM 编译库链接进数据库进程内部**！收到 SQL 后，数据库自己充当“前端”，用 `IRBuilder` API 直接在内存里吐出 **LLVM IR（与 CPU 无关的强类型类汇编中间代码）**，交给内嵌的 LLVM 优化器与 **ORC JIT 后端** 直接编出 x86-64 / ARM64 机器码并写入可执行内存页，最后拿到一个 C 函数指针直接调用——全程纯内存完成，就像执行一条为当前 SQL 量身手写的 C++ 函数！
+
+**为什么数据库偏偏需要 JIT，而不能在发布数据库时就 AOT 编好？**  
+因为编译数据库软件本身时，开发者根本不知道未来用户会建什么表、有哪些列类型、会拼出什么奇奇怪怪的公式（如 `amount * (1.0 - discount) + tax`）。所以传统解释器只能写“万能通用代码”（满屏 `switch(column_type)`、虚函数分发和中间数组）；而 **LLVM JIT 在运行期收到 SQL 的那一瞬间，表 Schema、列类型、常量和表达式全部尘埃落定**，直接硬编码进机器码里，把类型判断和中间数组一网打尽！
+
+![数据库里的 LLVM JIT 即时编译到底是怎么工作的](../assets/diagrams/llvm-jit-query-compilation.svg)
+
+理解了“LLVM JIT 就是把刚收到的 SQL 在内存里即时编成原生机器码”，再看一条稍复杂一点的分析 SQL，就能秒懂它为什么能补上纯向量化的最后一块短板：
 
 ```sql
 SELECT o.user_tier, SUM(o.amount * (1.0 - o.discount)) AS net_rev
@@ -214,7 +229,7 @@ GROUP BY o.user_tier;
 
 在纯向量化引擎里，即便每个小批次都能放进 L1/L2 缓存，执行过程也像流水线厨师：**切完菜装盘放进冷柜（写出 `sel_vec`）→ 下一位拿出来算完 `1.0 - discount` 写回中间数组 → 再拿出来乘 `amount` 写回 `tmp_net_rev` → 再拿出来做 `HashProbe` → 最后再拿出来 `HashAgg`**。每一道工序之间，都要多跑一轮循环、多读写一次 L1/L2 缓存。
 
-### 3.4.1 核心思路：架一口“定制大锅”，把数据全程留在 CPU 寄存器
+### 3.4.2 核心思路：架一口“定制大锅”，把数据全程留在 CPU 寄存器
 
 Thomas Neumann 在 **HyPer** 论文（PVLDB 2011）中提出了 **Data-Centric（以数据为中心）查询编译**：
 **别按算子把菜盛进盛出了！干脆在执行前针对这条 SQL 现场生成一段原生机器码，把 `Scan → Filter → HashProbe → Project → HashAgg` 融合成单层紧密 `for` 循环——一行数据一旦加载进 CPU 寄存器，就一口气算完所有表达式并穿过全部非阻塞算子，直到撞上必须存盘/建表的 Pipeline Breaker（如 `HashBuild`、`Sort`）才落回内存。**
@@ -241,7 +256,7 @@ void compiled_pipeline_2(const OrdersMorsel& m, const RegionHT& build_ht, AggHT&
 }
 ```
 
-### 3.4.2 它是怎么自动拼出上面这段代码的？`produce()` / `consume()` 4 步走查
+### 3.4.3 它是怎么自动拼出上面这段代码的？`produce()` / `consume()` 4 步走查
 
 初学者常疑惑：“数据库里算子千变万化，怎么自动生成上面那段 `for` 循环？”
 
@@ -310,7 +325,7 @@ struct HashJoinOp : CodegenOp {
 
 </details>
 
-### 3.4.3 为什么不能对所有 SQL 无脑开 LLVM？三大现代融合解法
+### 3.4.4 为什么不能对所有 SQL 无脑开 LLVM？三大现代融合解法
 
 定制大锅虽然炒菜快，但**“现场造一口锅”本身要花时间**——把查询计划翻译成 LLVM IR 再跑完 `-O2` 优化编译，简单查询要 **10～30 ms**，复杂多表查询要 **50～200 ms**（如果早年转译成 C++ 再调外部 Clang 甚至要数百毫秒）。
 
