@@ -1,219 +1,159 @@
 # 01 OLTP 与 OLAP 架构取舍
 
-数据库系统的很多争论，本质上并不是“某个产品更强”，而是不同系统针对不同主工作负载做了不同取舍。把 MySQL（InnoDB）、Amazon Aurora、RocksDB / LevelDB 和 ClickHouse 放在同一张图里看，会更容易理解这一点：
+在数据库工程里，有一个非常常见却极具误导性的问题：“ClickHouse 跑汇总比 MySQL 快几十倍，是不是说明列式数据库比关系型数据库更先进？”
 
-1. InnoDB 优先优化小事务、低抖动读写和强事务语义。
-2. Amazon Aurora 继承关系型联机事务处理 (OLTP) 路径，但把高可用、存储复制和故障切换更强地推到了云端共享存储层。
-3. RocksDB / LevelDB 优先优化高写入吞吐、嵌入式集成和可控 KV 路径。
-4. ClickHouse 优先优化海量扫描、批量聚合和高压缩率分析查询。
+换一个具体现场，答案就会立刻反转：同一张 **1 亿行、50 列**的电商订单表，在 **MySQL（InnoDB）** 或 **PostgreSQL** 里按 `order_id` 查一笔订单、扣一次库存只需 **1 毫秒**，而且能同时扛住上万并发；可一旦有分析师在主库上跑一条“按城市统计近半年订单总额”，主库 CPU 和磁盘 I/O 立刻飙红，甚至把线上交易一起拖垮。反过来，把这张表放到 **ClickHouse / Apache Doris / StarRocks** 里，扫 1 亿行做 `GROUP BY` 只要 **不到 1 秒**，但如果你每秒发几千条单行 `UPDATE order_status = 'PAID' WHERE order_id = ?`，整个集群很快就会被重写和合并压力压垮。
 
-因此，比较它们时不能只问“谁更快”，而要按读、写、存储和执行引擎四个维度拆开看。
+**原因从来不是“谁更强”，而是 OLTP（联机事务处理）与 OLAP（联机分析处理）从存储第一天起，就为两条截然相反的物理路径做了极端取舍。** 这一章我们以最经典的事务型数据库（**MySQL InnoDB、PostgreSQL**）与现代列式分析引擎（**ClickHouse、Apache Doris、StarRocks**）为对照，沿着**存储布局、读路径、写路径、执行引擎**四个维度，把两套架构的底层账本彻底算清。
 
-## 1.1 系统定位概览
+---
 
-| 系统 | 核心模型 | 主工作负载 | 典型场景 |
-| --- | --- | --- | --- |
-| MySQL InnoDB | 关系型 + B+Tree + 行存 | OLTP | 订单、交易、账户、后台业务 |
-| Amazon Aurora | 云上关系型数据库 + 共享存储 | OLTP | 软件即服务主库 (Software as a Service, SaaS)、互联网业务主库、读副本扩展 |
-| RocksDB / LevelDB | 嵌入式 KV + LSM | 写密集 KV / 状态存储 | 存储引擎、流处理状态、缓存落盘 |
-| ClickHouse | 列式分析数据库 + MergeTree | OLAP | 报表、日志分析、行为分析、宽表聚合 |
+## 1.1 两类系统的核心命题：把“谁”优化到极致？
 
-这三类系统最根本的区别不在 SQL 支持多少，而在于它们把主工作负载定义成了什么。
+判断任何数据库设计的合理性，第一步不是背功能列表，而是先看它把**主工作负载**定义成了什么：
 
-### 1.1.1 Amazon Aurora：云上 OLTP 的一个典型样例
+| 对比维度 | 经典 OLTP（MySQL InnoDB / PostgreSQL） | 现代 OLAP（ClickHouse / Doris / StarRocks） |
+| --- | --- | --- |
+| **核心业务场景** | 下单、支付、账户扣款、权限变更、在线业务主库 | 经营报表、多维下钻、漏斗留存、日志与指标监控 |
+| **单次查询触碰行数** | 极少（1 行到数千行，高选择率点查 / 窄范围查） | 极大（百万行到千亿行，宽范围扫描与分组汇总） |
+| **读写形态** | 高频随机单行读 + 高频细粒度 `INSERT / UPDATE / DELETE` | 批量顺序导入（Append-Only）+ 大吞吐只读分析 |
+| **并发度与延迟目标** | **万级并发**，死守 **毫秒级 P99 尾延迟** 与隔离性 | **几十～数百并发**，追求 **亚秒～秒级大扫描吞吐** |
+| **事务一致性诉求** | 强 ACID、行级锁 / MVCC 细粒度并发控制 | 批次级原子可见（快照隔离），通常不做跨行高并发事务更新 |
 
-Aurora 适合放在本章里，不是因为它改变了关系型数据库的基本问题，而是因为它展示了另一种 OLTP 工程解法：应用仍然看到 MySQL 或 PostgreSQL 风格的关系型接口、事务语义和索引体系，但数据库实例 (Database Instance) 背后不再把“本地计算 + 本地存储 + 本地副本”紧紧绑在一起，而是把存储做成跨可用区共享的集群卷。
+把这两条路线放进同一张四维对照图里，它们在每一层的“刻意为之”就一目了然：
 
-这带来三点值得关注的变化：
+![OLTP 与 OLAP 四维架构分野全景：MySQL / PostgreSQL vs ClickHouse / Doris](../assets/diagrams/oltp-vs-olap-architecture-tradeoff.svg)
 
-1. 计算与存储分离。Aurora 的 DB 实例主要负责 SQL 执行、事务控制、缓存和连接管理，而底层数据放在共享存储层。这样增加只读副本时，不需要像传统复制那样先完整拷贝一份数据文件，再慢慢追平。
-2. 高可用更多依赖存储层复制。Aurora 集群卷在三个可用区保存多份数据副本，故障切换时，新实例接入的是同一份共享数据，而不是一套重新复制出来的新磁盘状态。
-3. OLTP 路径仍然没变成 OLAP 路径。Aurora 的价值是让关系型主库在云环境下更容易扩展读副本、做故障切换和托管运维，而不是把行存事务数据库变成分析引擎。点查、小事务、二级索引访问仍然是它的主问题域。
+---
 
-因此，Aurora 最适合作为“云上 OLTP 变体”来理解：它不是在推翻 InnoDB / PostgreSQL 这类事务型数据库的基本逻辑，而是在云基础设施条件下，把持久性 (durability)、复制 (replication)、故障切换 (failover) 和存储管理 (storage management) 的一部分重新分配给共享存储层。
+## 1.2 从存储布局与读路径算一笔硬账：为什么查 2 列差出 30 倍 I/O？
 
-## 1.2 从读路径看差异
+为了不空谈“行存 vs 列存”，我们直接拿一张真实体量的电商订单宽表算笔硬账：**1 亿行、50 列、平均每行 500 字节（原始总容量 50 GB）**。
 
-### 1.2.1 InnoDB：短路径点查与范围查
+### 1.2.1 场景 A：按主键查一笔订单（`SELECT * FROM orders WHERE order_id = 88421`）
 
-InnoDB 的主路径建立在聚簇索引和页式 B+ 树 (B+Tree) 之上。对主键点查来说，一次查找通常就是几层页访问；对范围查来说，可以沿叶子页顺序遍历。它真正优化的是“在高并发下稳定拿到少量记录”。
+- **MySQL InnoDB / PostgreSQL（行存页 + 稠密 B+Tree）**：
+  - 同一笔订单的 50 个字段在物理页（InnoDB 16 KB / PG 8 KB）里紧挨着存放在一起。
+  - 查 `order_id = 88421` 时，引擎沿一棵仅 **3～4 层高**的 B+Tree 下降（上层非叶子节点常驻内存 Buffer Pool），最多只需 **1 次磁盘随机读（16 KB）**，就能把这笔订单的全部 50 列整行端回来，耗时通常不到 **1 毫秒**。
+  - 其中 MySQL InnoDB 采用**聚簇索引**（主键 B+Tree 叶子页直接存整行），主键点查一次树下降即完事；PostgreSQL 采用**堆表（Heap）+ 独立主键索引**（先查 B+Tree 拿物理位置 TID，再读堆页），同时配合 Bitmap Scan 和丰富的多类型索引（GIN/GiST/BRIN）兼顾复杂查询。
+- **ClickHouse / 列式引擎**：
+  - 50 个列分散在 50 组独立的压缩列文件里。如果硬按 `order_id` 随机抓出完整 50 列，引擎必须分别定位、读取并解压 50 个列块再在内存里逐列拼装成一行——**不仅多出数十倍随机 I/O，还会连带解压每个列块里同批压缩的数千行无关数据**（单行点查天生不是经典列存的主战场）。
 
-优势：
+### 1.2.2 场景 B：按地区汇总订单金额（`SELECT region, SUM(amount) FROM orders WHERE dt >= '2026-01-01' GROUP BY region`）
 
-1. 点查路径稳定。
-2. 小范围更新与读取延迟可预测。
-3. 二级索引体系成熟。
+现在换一条典型分析 SQL，只用到 `dt`、`region`、`amount` 这 **3 列**（每列 8 字节，共 24 字节，不到整行 500 字节的 **5%**）：
 
-代价：
+- **MySQL / PostgreSQL（行存扫描的物理硬伤）**：
+  - 即使做了分区或顺序扫描，因为磁盘和内存按“完整行”组织，数据库依然不得不把毫不相干的 47 列（商品描述、收货地址、备注 JSON……）**全部 50 GB** 从磁盘搬进内存、再塞进 CPU 64 字节缓存行（缓存行里 95% 都是用不上的垃圾字节）。
+  - 哪怕全走顺序读，受限于行存低压缩比与逐行元组解码开销，扫完 50 GB 也需要数十秒，顺带把在线业务的 Buffer Pool 热页冲刷得一干二净。
+- **ClickHouse / Doris / StarRocks（列裁剪 + 轻量编码 + 稀疏索引三连击）**：
+  1. **列裁剪（Column Pruning）**：只打开 `dt`、`region`、`amount` 3 个列文件，其余 47 列 **0 字节 I/O**，原始数据量瞬间从 **50 GB 砍到 2.4 GB**；
+  2. **同列超高压缩**：同一列数据类型一致、重复度极高（`region` 走字典 + RLE、`dt` 走 Delta、`amount` 走 FOR + LZ4/Zstd），2.4 GB 压完通常只剩 **~400 MB**；
+  3. **稀疏主键与块级裁剪**：ClickHouse 不为 1 亿行建几 GB 的稠密 B+Tree，而是每 **8,192 行**记一条稀疏主索引（`primary.idx` 全量仅几 MB 常驻内存），先按 `dt >= '2026-01-01'` 整块跳过历史 Granule，实际读盘量再砍一截——最终 **总 I/O 仅为行存的 1/30 到 1/100**！
 
-1. 大扫描会搬运整行。
-2. 聚合计算对中央处理器 (CPU) 和内存带宽不友好。
-3. 二级索引回表可能很重。
+> **一句话记住读路径分界**：OLTP 的稠密 B+Tree 是为了**“在万级并发下用最少页数精准拿到 1 行”**；OLAP 的列存 + 稀疏索引是为了**“在扫几亿行时少读列、少读块、少解码”**。
 
-### 1.2.2 RocksDB / LevelDB：点查可做，但更依赖过滤器与层级控制
+---
 
-RocksDB / LevelDB 也能做很强的点查，但前提是布隆过滤器 (Bloom Filter)、块索引和 compaction 状态维持得好。它们的点查不是像 B+Tree 那样沿一棵稳定树下降，而是先检查内存结构，再在多层 SSTable 中裁剪文件、探测块。
+## 1.3 从写路径看差异：前台细粒度事务 vs 后台批量归并
 
-优势：
+读路径的巨大差异，反过来决定了两类系统完全不同的**写入方式**：
 
-1. 对写多读少的 KV 场景很强。
-2. 对不存在查询和按键查找较友好。
-3. 适合作为更高层系统的底层状态存储。
+### 1.3.1 MySQL / PostgreSQL：前台把结构维护好，换取读稳定与强事务
 
-代价：
-
-1. Level 0 堆积时，读路径波动明显。
-2. 范围查和复杂二级索引不如 B+Tree 体系自然。
-3. 读性能很依赖后台 compaction 健康度。
-
-### 1.2.3 ClickHouse：扫描读路径极短，单行随机点查不是主目标
-
-ClickHouse 的读路径核心是：按排序键和稀疏主键缩小数据粒度块 (granule) 范围，再只读取相关列，并通过数据跳过、压缩和向量化执行减少无效搬运。它真正优化的是“读很多行时尽量少搬、少解码、少调度”。
-
-优势：
-
-1. 聚合、过滤、大扫描非常强。
-2. 列裁剪和压缩效果好。
-3. 中央处理器 (CPU) 利用率高，适合批量分析。
-
-代价：
-
-1. 单行随机更新与小事务不是强项。
-2. 主路径更依赖排序键设计。
-3. 点查能力存在，但不是最优优化方向。
-
-## 1.3 从写路径看差异
-
-### 1.3.1 InnoDB：前台维护长期结构
-
-InnoDB 的写入通常是：
+在 OLTP 数据库里，每次 `INSERT` 或 `UPDATE` 都会在前台把长期数据结构维护完整：
 
 ```text
-重做日志 (Redo Log)
-  -> 修改缓冲页
-  -> 维护 B+Tree
-  -> 后台刷脏页
+事务写入 → 顺序追加 Redo / WAL 日志（组提交 fsync 保持久性）
+         → 在 Buffer Pool 中原地修改数据页（MySQL 写 Undo 版本链 / PG 追加新元组版本）
+         → 同步更新聚簇索引与全部二级 B+Tree 索引
+         → 提交释放行锁，后台 Checkpointer / Purge / VACUUM 异步刷脏页与清理旧版本
 ```
 
-也就是说，它把相当一部分结构维护放在前台完成。这样做的好处是读路径更稳定，坏处是随机写、页分裂和热页竞争会持续存在。
+- **收益**：数据写完的瞬间，所有主键和二级索引立刻保持有序与最新，读路径延迟极度平稳且支持严格的 ACID 事务隔离。
+- **代价**：高并发随机写入会引发**页内随机修改、B+Tree 页分裂（Page Split）、二级索引写放大、行锁与热页 Latch 竞争**，单机持续写入吞吐通常停留在数万行/秒量级。
 
-### 1.3.2 RocksDB / LevelDB：前台短，后台重
+### 1.3.2 ClickHouse / Doris / StarRocks：前台只做大批量追加，把整理留给后台
 
-RocksDB / LevelDB 的写入路径更像：
+列存如果每插 1 行就去原地改 50 个压缩列文件，磁盘早就炸了。因此现代 OLAP 普遍借鉴 LSM-Tree 思想，把写路径彻底改成**不可变批量追加 + 后台异步归并**：
 
 ```text
-预写日志 (WAL)
-  -> 内存写缓冲 (MemTable)
-  -> 确认返回 (ACK)
-  -> 刷盘 (Flush)
-  -> 压实归并 (Compaction)
+批量写入（如每次 1 万～10 万行）
+  → 内存中按排序键（ORDER BY）排好序、按列编码压缩
+  → 一次性顺序落盘为一个全新的不可变 DataPart / Segment 目录
+  → 原子更新元数据对外可见（零读写锁冲突）
+  → 后台线程池持续做异步 Merge / Compaction（合并小 Part、折叠版本、清理过期 TTL）
 ```
 
-它们把大量整理工作推迟到后台，因此前台写入吞吐往往很高。但后台压实归并 (compaction) 会持续消耗中央处理器 (CPU) 与磁盘带宽。
+- **收益**：全程顺序大块写入，单节点轻松扛住**每秒数十万至上百万行**的数据摄入，且写入期间完全不阻塞正在进行的分析大查询。
+- **代价**：
+  1. **忌高频单行小写入**：每秒插几千次 1 行数据会炸出海量碎片 Part，拖垮后台 Merge 甚至触发 ClickHouse 经典的 `too many parts` 拒写异常（需靠客户端攒批或 `async_insert` 缓冲）；
+  2. **忌高频原地 `UPDATE / DELETE`**：修改不可变列文件要么走极昂贵的整 Part 重写（Mutation），要么靠“追加新版本 + 后台 Merge 去重 / Delete Bitmap 标记过滤”（Merge-on-Read 或 Merge-on-Write）曲线实现，无法承担银行扣款这类高并发细粒度事务。
 
-### 1.3.3 ClickHouse：批量写优先，避免细粒度事务更新
+---
 
-ClickHouse 更适合批量插入、批量导入和追加写导向 (append-oriented) 写入。它通常把数据写成新的数据分片 (part)，再通过后台归并维护 (merge) 维持整体组织。它并不追求把大量单行事务更新做成主路径，而是尽量让写入方式与后续分析布局兼容。
+## 1.4 从执行引擎与算子看差异：靠索引避开计算 vs 靠哈希吞下海量数据
 
-## 1.4 从存储布局看差异
+同样的 `JOIN` 和 `GROUP BY`，放进 OLTP 和 OLAP 执行引擎里会走出完全不同的代码路径：
 
-| 维度 | InnoDB | RocksDB / LevelDB | ClickHouse |
-| --- | --- | --- | --- |
-| 主布局 | 行存 + 页 | LSM + SSTable | 列存 + 数据分片/数据粒度块 (part/granule) |
-| 主索引 | 聚簇 B+Tree | 有序 key + 文件元数据 | 稀疏主键 |
-| 更新方式 | 页内更新 | 追加 + 后台归并 | 批量 part + merge |
-| 压缩侧重点 | 页与日志压缩较谨慎 | block/file 压缩 | 列级编码 + codec |
+- **MySQL / PostgreSQL（靠索引把大计算化成小点查）**：
+  - 传统采用行式**火山模型（Tuple-at-a-Time）**，接口简洁、首行响应极快且流式省内存。
+  - 多表关联首选 **Index Nested Loop Join**（小驱动表每行去内表走 1 次 B+Tree 点查，零建表启动延迟）；聚合首选 **覆盖索引顺序扫描 + 流式排序聚合**（或业务在写事务里顺手维护计数列/余额字段），严控单查询内存（如 `work_mem` / `tmp_table_size`），绝不允许一条统计 SQL 把几千并发在线交易拖进 OOM。
+- **ClickHouse / Doris / StarRocks（靠向量化与哈希压榨硬件带宽）**：
+  - 全面采用**列式向量化批处理（`DataChunk` 驻留 L1/L2 Cache）+ SIMD 指令 + Morsel-Driven 多核并行**，把百万到亿级扫描的 CPU 效率推高一个数量级。
+  - 面对无序、任意维度的宽表关联与分组，主力算子全面转向 **向量化 Hash Join（配合 Runtime Filter）** 与 **两阶段 Hash Aggregation（配合字典直址、Two-Level Hash Table 与 Spill-to-Disk 优雅溢写）**。
 
-这个差异表直接反映三类系统的主诉求：InnoDB 优先稳定小事务，RocksDB 优先吸收写入，ClickHouse 优先优化扫描与压缩。
+> 关于火山模型 vs 向量化、Index NLJ vs Hash Join、以及 OLTP 与 OLAP 在聚合算子上的逐项深度对照与场景选型，可直接结合 [第 3 部分第 2 章：查询执行模型](../03-查询引擎与查询优化/02-查询执行模型、物化、推拉架构与并行基础.md) 与 [第 3 部分第 5 章：核心物理算子与通信](../03-查询引擎与查询优化/05-核心物理算子与通信：Hash-Join、聚合与Shuffle.md) 阅读。
 
-## 1.5 从执行引擎看差异
+---
 
-### 1.5.1 InnoDB / MySQL：通用 SQL + 行式执行成本
+## 1.5 四维取舍总表与生产架构协同
 
-MySQL 更偏通用关系型执行模型，适合复杂业务查询和事务语义，但纯分析场景下 CPU 效率很难与专用列式分析引擎相比。
+把读、写、存储、执行四个维度的底层取舍收拢到一张总表里，可以作为架构选型的直接标尺：
 
-### 1.5.2 RocksDB / LevelDB：不是完整分析引擎
+| 架构维度 | 经典 OLTP（MySQL InnoDB / PostgreSQL） | 现代 OLAP（ClickHouse / Doris / StarRocks） |
+| --- | --- | --- |
+| **存储布局** | 行存页（8 KB / 16 KB），整行物理连续 | 列存文件 + 轻量编码（Dict/RLE/FOR）+ LZ4/Zstd |
+| **核心索引** | 稠密聚簇/二级 B+Tree（精准定位单行） | 稀疏主键 + ZoneMap / Skip Index / Bloom（整块裁剪） |
+| **读路径强项** | 亚毫秒级点查、窄范围查、多维二级索引 | 亿行少列扫描、高压缩低 I/O、多维即席聚合 |
+| **写路径特征** | 前台维护 B+Tree 与行锁，强 ACID，随机写较重 | 批量顺序写不可变 Part，后台异步 Merge，忌单行高频改 |
+| **执行引擎主力** | 火山模型 + Index NLJ + 覆盖索引流式聚合 | 向量化批处理 + SIMD + Hash Join + 两阶段 Hash Agg |
+| **资源与并发哲学** | 万级高并发、保 P99 低抖动、严控单连接内存 | 中低并发、单查询吃满多核与大内存、支持外存 Spill |
 
-RocksDB / LevelDB 更多是底层存储引擎，不以复杂 SQL 执行器为核心价值。因此比较它们时，重点不在优化器和聚合执行，而在按键访问、写入路径和后台整理。
+### 生产中怎么选？为什么成熟系统几乎都是“两者并用”
 
-### 1.5.3 ClickHouse：列式读取 + 向量化 + pipeline
+理解了上面的物理边界，就会明白**真实业务极少拿一种引擎硬扛全部负载**，而是按规模与阶段演进：
 
-ClickHouse 的执行优势和其存储布局强绑定：列裁剪、压缩、批量读取和流水线执行 (pipeline execution) 互相配合，使它在扫描型负载上明显占优。
+1. **中小规模阶段（千万行以内、报表低频）**：优先只用 **MySQL / PostgreSQL 主库 + 只读副本（Read Replica）**。把报表查询路由到只读副本，配合合理的覆盖索引、时间分区表或嵌入式分析引擎（如 DuckDB），避免过早引入双库同步的运维复杂度。
+2. **中大规模标准架构（亿行以上、实时 BI / 多维分析）**：**OLTP 与 OLAP 物理分离、CDC 实时协同**——在线交易稳稳留在 MySQL / PostgreSQL 主库，通过 Binlog / WAL 的 **CDC（变更数据捕获）管道**（如 Debezium / Flink CDC）秒级同步到 ClickHouse、Apache Doris 或 StarRocks。事务主库从此彻底摆脱重聚合与全表扫描干扰，分析端也能放开手脚做宽表打平与秒级多维下钻。
+3. **写密集 KV / 状态存储等特殊边界**：若业务核心既不是复杂关系事务、也不是宽表分析，而是极高吞吐的 Key-Value 读写或流计算状态存储，则应下沉到 **RocksDB** 等 LSM-Tree 引擎（详见 [第 1 部分第 4 章](../01-存储内核与物理布局/04-写入路径、WAL、崩溃恢复与Compaction.md)）。
 
-### 1.5.4 聚合与关联的路径分野：为什么 OLTP 依赖索引，而 OLAP 依赖哈希？
+---
 
-执行引擎的差异在 `GROUP BY` 聚合与多表 `JOIN` 上体现得最彻底：
+## 1.6 常见误区
 
-- **OLTP 的主路径是“靠索引避开大计算”**：高并发在线业务承受不起单条 SQL 占用几百 MB 内存和全表阻塞，因此聚合优先依赖 B+Tree 覆盖索引做小范围扫描 + 极轻的流式排序聚合（或直接在写入事务中维护计数列/汇总表），关联则以索引嵌套循环连接（Index Nested Loop Join）为主。
-- **OLAP 的主路径是“靠向量化哈希吞下亿行无序数据”**：分析查询维度随时变化，无法预建全套二级索引，因此必须依赖列裁剪、向量化 **Hash Join** 与 **Hash Aggregation**（配合两阶段预聚合、Two-Level Hash Table 与 Spill-to-Disk），把海量扫描的高降维计算压缩到 CPU 缓存与内存带宽的物理极限。
+1. **“ClickHouse 查得比 MySQL 快几十倍，所以应该把业务表全迁过去。”**  
+   错。ClickHouse 赢在“列裁剪 + 批量扫描 + 向量化聚合”，代价是放弃了高并发单行事务更新与低抖动随机点查；一旦把下单、扣款迁过去，立刻会撞上高频 `UPDATE` 与 `too many parts` 的墙。
+2. **“PostgreSQL / MySQL 根本不能做分析查询。”**  
+   错。对于千万行以内、过滤条件命中索引或跑在独立只读副本上的常规统计，MySQL 8 与 PostgreSQL（支持并行扫描、Hash Join 与分区表）完全能够胜任；只有在进入亿级宽表扫描、任意多维下钻且需要亚秒响应时，专用列存 OLAP 才成为刚需。
+3. **“把 OLAP 的分析 SQL 直接放 MySQL 主库上，加个索引就安全了。”**  
+   危险。分析查询的过滤和分组维度常常随时变化，很难被固定二级索引完全覆盖；只要有一条偶发 SQL 走了大范围回表或全表扫描，不仅会拖慢自身，还会把 Buffer Pool 热页冲空、把磁盘 I/O 打满，连带引发核心交易雪崩。
 
-关于 Hash Join、哈希聚合的底层状态机、OLTP 与 OLAP 聚合的逐项对比及生产选型指南，可结合 [第 3 部分第 5 章：核心物理算子与通信](../03-查询引擎与查询优化/05-核心物理算子与通信：Hash-Join、聚合与Shuffle.md) 深入对照。
+---
 
-## 1.6 四个维度的总表
+## 本章关键 Takeaway
 
-| 维度 | MySQL（InnoDB） | RocksDB / LevelDB | ClickHouse |
-| --- | --- | --- | --- |
-| 读 | 点查、范围查强，回表是关键代价 | 点查依赖 Bloom Filter 和层级健康度 | 扫描、聚合强，点查不是主目标 |
-| 写 | 前台维护 B+Tree，随机写代价高 | 前台短，后台 compaction 重 | 批量写强，单行事务更新弱 |
-| 存储 | 行存、聚簇索引、页式组织 | LSM、SSTable、后台归并 | 列存、part、granule、稀疏主键 |
-| 执行引擎 | 通用关系型 | 通常由上层系统决定 | 面向分析的批处理和 pipeline |
+1. OLTP（MySQL InnoDB / PostgreSQL）与 OLAP（ClickHouse / Doris / StarRocks）的本质分界不在 SQL 语法，而在**物理存储布局、索引粒度、写路径整理时机与执行引擎算子**四个维度的系统性取舍。
+2. 同样一张 1 亿行 50 列（50 GB）订单宽表，点查单行是行存 B+Tree 的绝对主场（1 次 16 KB 页读），而只查 3 列做聚合则是列存的绝对主场（列裁剪 + 压缩 + 稀疏索引把 I/O 压低 30～100 倍）。
+3. OLTP 把索引维护放在前台换取强事务与平稳点查，OLAP 把整理推迟到后台 Merge 换取百万行/秒批量写入与极速扫描。
+4. 生产架构不是“谁替代谁”，而是**让 MySQL / PostgreSQL 专心守住高并发事务与毫秒 P99，再通过 CDC 把分析流量干净地交给 ClickHouse / Doris / StarRocks**——接下来几章，我们就正式深入 ClickHouse 的内部架构与 MergeTree 引擎细节。
 
-## 1.7 如何根据业务选择
-
-### 1.7.1 优先用 InnoDB 的场景
-
-1. 事务语义强。
-2. 小查询、小更新很多。
-3. 索引丰富且关系型约束重要。
-
-### 1.7.2 优先用 RocksDB / LevelDB 的场景
-
-1. 需要嵌入式 KV 存储。
-2. 写入量大。
-3. 上层系统自己定义数据模型与查询语义。
-
-### 1.7.3 优先用 ClickHouse 的场景
-
-1. 主要是聚合、报表和宽表分析。
-2. 数据可批量导入。
-3. 接受围绕排序键和列式模型做模式设计 (schema)。
-
-## 1.8 常见误区
-
-1. “ClickHouse 比 MySQL 快，所以可以替代一切数据库。”  
-   错。它只是对分析型路径优化得更激进。
-2. “RocksDB 写快，所以业务数据库都该用 LSM。”  
-   错。若业务核心是复杂事务和低抖动二级索引读，B+Tree 往往更合适。
-3. “InnoDB 是老路子，所以分析一定不行。”  
-   错。它能做分析，只是不会像列存系统那样高效。
-
-## 本章关键 takeaway
-
-1. InnoDB、RocksDB / LevelDB 和 ClickHouse 分别代表事务型页式、写优化 KV、分析型列式三种典型路线。
-2. 不同系统的读写差异，根源在于数据布局、索引粒度和后台维护策略不同。
-3. 系统对比最有效的方法不是看功能清单，而是按读、写、存储、执行引擎四个维度拆开分析。
-4. 所有“谁更快”的问题，本质上都要还原到具体工作负载和路径成本。
-5. 数据库选型不是选择最强产品，而是选择最匹配主路径的设计。
+---
 
 ## 参考资料
 
-1. DDIA, *第 1 章：数据系统架构中的权衡*  
-   https://ddia.vonng.com/ch1/
-2. MySQL 8.4 Reference Manual, *The InnoDB Storage Engine*  
-   https://dev.mysql.com/doc/refman/8.4/en/innodb-storage-engine.html
-3. Amazon Aurora User Guide, *What is Amazon Aurora?*  
-   https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/CHAP_AuroraOverview.html
-4. Amazon Aurora User Guide, *Amazon Aurora storage*  
-   https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Overview.StorageReliability.html
-5. AWS Database Blog, *Introducing the Aurora Storage Engine*  
-   https://aws.amazon.com/blogs/database/introducing-the-aurora-storage-engine/
-6. RocksDB Wiki, *RocksDB Overview*  
-   https://github.com/facebook/rocksdb/wiki/RocksDB-Overview
-7. LevelDB, *Implementation Notes*  
-   https://github.com/google/leveldb/blob/main/doc/impl.md
-8. ClickHouse Resource Hub, *The definitive guide to ClickHouse query optimization*  
-   https://clickhouse.com/engineering-resources/clickhouse-query-optimisation-definitive-guide
-9. ClickHouse Docs, *Choosing a Primary Key*  
-   https://clickhouse.com/docs/best-practices/choosing-a-primary-key
-10. Michael Stonebraker et al., *One Size Fits All? Part 2: Benchmarking Results*  
-   https://cs.brown.edu/courses/cs227/archives/2012/papers/didb/oltp-v-olap.pdf
+1. Martin Kleppmann, *Designing Data-Intensive Applications (DDIA)* — Chapter 1 & Chapter 3 (Storage and Retrieval: OLTP vs OLAP, Column-Oriented Storage).
+2. Michael Stonebraker et al., *One Size Fits All: An Idea Whose Time Has Come and Gone* (ICDE 2005) & *Part 2: Benchmarking Results*.
+3. MySQL 8.4 Reference Manual, *The InnoDB Storage Engine*. https://dev.mysql.com/doc/refman/8.4/en/innodb-storage-engine.html
+4. PostgreSQL Official Documentation, *Storage, MVCC & Indexes*. https://www.postgresql.org/docs/current/storage.html
+5. ClickHouse Resource Hub, *The Definitive Guide to ClickHouse Query Optimization* & *Choosing a Primary Key*. https://clickhouse.com/docs/best-practices/choosing-a-primary-key

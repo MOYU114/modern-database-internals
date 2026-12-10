@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540">
+  <defs>
+    <style>
+      .font { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif; }
+      .mono { font-family: "SFMono-Regular", Menlo, Monaco, Consolas, monospace; }
+      .title { font-size: 18px; font-weight: 700; fill: #0f172a; }
+      .subtitle { font-size: 12.5px; fill: #475569; }
+      .sec-title { font-size: 14px; font-weight: 700; fill: #0f172a; }
+      .tag { font-size: 11px; font-weight: 700; fill: #ffffff; }
+      .box-title { font-size: 12px; font-weight: 700; fill: #0f172a; }
+      .small { font-size: 11px; fill: #334155; }
+      .muted { font-size: 10.5px; fill: #64748b; }
+    </style>
+    <marker id="arr-b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arr-g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="960" height="540" rx="14" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+  <text x="28" y="34" class="font title">OLTP 与 OLAP 四维架构分野全景：MySQL / PostgreSQL vs ClickHouse / Doris</text>
+  <text x="28" y="54" class="font subtitle">两类系统并非“谁更先进”，而是分别围绕“高并发毫秒级单行交易”与“海量列式聚合吞吐”做出的极端物理取舍</text>
+
+  <!-- ==================== LEFT: OLTP ==================== -->
+  <rect x="24" y="72" width="446" height="378" rx="10" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.5"/>
+  <rect x="38" y="84" width="166" height="22" rx="5" fill="#2563eb"/>
+  <text x="121" y="99" text-anchor="middle" class="font tag">OLTP · 交易型主库</text>
+  <text x="214" y="100" class="font sec-title">MySQL（InnoDB） / PostgreSQL</text>
+
+  <!-- 1. Storage -->
+  <rect x="38" y="116" width="418" height="72" rx="7" fill="#ffffff" stroke="#3b82f6"/>
+  <text x="50" y="135" class="font box-title" fill="#1d4ed8">1. 存储布局：16 KB / 8 KB 行存页（NSM）</text>
+  <text x="50" y="154" class="mono small">[id=1, uid=42, city='BJ', amt=100, ... 50列整行紧挨]</text>
+  <text x="50" y="174" class="font small">✓ 查/改 1 笔订单只需 1 个数据页 ｜ × 扫 2 列却要搬全行 50 列</text>
+
+  <!-- 2. Read Path -->
+  <rect x="38" y="198" width="418" height="72" rx="7" fill="#ffffff" stroke="#3b82f6"/>
+  <text x="50" y="217" class="font box-title" fill="#1d4ed8">2. 读路径：稠密 B+Tree 索引 + Buffer Pool 热点缓存</text>
+  <text x="50" y="236" class="font small">• 主键点查沿 3～4 层 B+Tree 下降，亚毫秒直达单行（读 1 页 = 16 KB）</text>
+  <text x="50" y="256" class="font small">• 丰富二级索引 / 覆盖索引承接多维高并发点查与窄范围查</text>
+
+  <!-- 3. Write Path -->
+  <rect x="38" y="280" width="418" height="72" rx="7" fill="#ffffff" stroke="#3b82f6"/>
+  <text x="50" y="299" class="font box-title" fill="#1d4ed8">3. 写路径：前台维护结构（WAL + 原地页修改 + 行锁/MVCC）</text>
+  <text x="50" y="318" class="font small">• Redo/WAL 组提交保 ACID → 修改 Buffer Pool 脏页 → 同步改 B+Tree</text>
+  <text x="50" y="338" class="font small">• 强事务隔离，但存在随机页 IO、页分裂与热行锁竞争</text>
+
+  <!-- 4. Execution -->
+  <rect x="38" y="362" width="418" height="74" rx="7" fill="#dbeafe" stroke="#2563eb" stroke-width="1.4"/>
+  <text x="50" y="381" class="font box-title" fill="#1e40af">4. 执行引擎：万级高并发 · 毫秒尾延迟优先</text>
+  <text x="50" y="400" class="font small">• 火山模型 + Index Nested Loop Join + 覆盖索引流式排序聚合</text>
+  <text x="50" y="420" class="font small">• 严控单查询内存（防一条重 SQL 拖垮在线下单主库）</text>
+
+  <!-- ==================== RIGHT: OLAP ==================== -->
+  <rect x="490" y="72" width="446" height="378" rx="10" fill="#ecfdf5" stroke="#6ee7b7" stroke-width="1.5"/>
+  <rect x="504" y="84" width="166" height="22" rx="5" fill="#059669"/>
+  <text x="587" y="99" text-anchor="middle" class="font tag">OLAP · 分析型引擎</text>
+  <text x="680" y="100" class="font sec-title">ClickHouse / Doris / StarRocks</text>
+
+  <!-- 1. Storage -->
+  <rect x="504" y="116" width="418" height="72" rx="7" fill="#ffffff" stroke="#10b981"/>
+  <text x="516" y="135" class="font box-title" fill="#047857">1. 存储布局：列式存储 + 轻量编码（Dict / RLE / FOR + LZ4）</text>
+  <text x="516" y="154" class="mono small">city:[BJ,BJ,SH...] ｜ amt:[100,200,50...] （同列连续高压缩）</text>
+  <text x="516" y="174" class="font small">✓ 查 2 列裁剪掉 95% 无关列 ｜ × 单行点查需跨多列文件拼装</text>
+
+  <!-- 2. Read Path -->
+  <rect x="504" y="198" width="418" height="72" rx="7" fill="#ffffff" stroke="#10b981"/>
+  <text x="516" y="217" class="font box-title" fill="#047857">2. 读路径：稀疏主键 + ZoneMap / Bloom 块级裁剪</text>
+  <text x="516" y="236" class="font small">• 不为每行建 B+Tree，每 8,192 行记 1 条稀疏 Mark（几 MB 常驻内存）</text>
+  <text x="516" y="256" class="font small">• 1 亿行宽表查 2 列：实际读取从 50 GB 压到 ~400 MB（降 30～100×）</text>
+
+  <!-- 3. Write Path -->
+  <rect x="504" y="280" width="418" height="72" rx="7" fill="#ffffff" stroke="#10b981"/>
+  <text x="516" y="299" class="font box-title" fill="#047857">3. 写路径：前台批量顺序追加 + 后台异步 Merge</text>
+  <text x="516" y="318" class="font small">• 每批写入生成不可变有序 DataPart / Segment，后台异步归并整理</text>
+  <text x="516" y="338" class="font small">• 吞吐极高，但忌高频单行 INSERT（too many parts）与原地 UPDATE</text>
+
+  <!-- 4. Execution -->
+  <rect x="504" y="362" width="418" height="74" rx="7" fill="#d1fae5" stroke="#059669" stroke-width="1.4"/>
+  <text x="516" y="381" class="font box-title" fill="#065f46">4. 执行引擎：多核满载 · 亿行批量扫描吞吐优先</text>
+  <text x="516" y="400" class="font small">• 向量化批处理（DataChunk + SIMD）+ Hash Join + 两阶段 Hash 聚合</text>
+  <text x="516" y="420" class="font small">• 单查询可独占多核与数 GB 内存，配合 Spill-to-Disk 兜底防 OOM</text>
+
+  <!-- ==================== BOTTOM: PRODUCTION SYNERGY ==================== -->
+  <rect x="24" y="464" width="912" height="58" rx="8" fill="#fffbeb" stroke="#fcd34d" stroke-width="1.4"/>
+  <text x="480" y="487" text-anchor="middle" class="font box-title" fill="#b45309">生产黄金协同架构（绝不让一条大报表打挂交易主库）：</text>
+  <text x="480" y="508" text-anchor="middle" class="font small" fill="#92400e">在线业务读写 → MySQL / PostgreSQL 主库（稳守强事务与毫秒 P99） ── Binlog / WAL CDC 实时同步 ──▶ ClickHouse / Doris / StarRocks（承接秒级多维分析与看板）</text>
+</svg>
