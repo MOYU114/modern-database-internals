@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 490" width="960" height="490">
+  <defs>
+    <style>
+      .font { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif; }
+      .mono { font-family: "SFMono-Regular", Menlo, Monaco, Consolas, monospace; }
+      .title { font-size: 18px; font-weight: 700; fill: #0f172a; }
+      .subtitle { font-size: 12.5px; fill: #475569; }
+      .sec-title { font-size: 14px; font-weight: 700; fill: #0f172a; }
+      .tag { font-size: 11px; font-weight: 700; fill: #ffffff; }
+      .box-title { font-size: 12px; font-weight: 700; fill: #0f172a; }
+      .small { font-size: 11px; fill: #334155; }
+      .muted { font-size: 10.5px; fill: #64748b; }
+    </style>
+    <marker id="arr-r" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/>
+    </marker>
+    <marker id="arr-g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="960" height="490" rx="14" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+  <text x="28" y="34" class="font title">RAG 随机回表 100 行 I/O 放大可视化：Apache Parquet vs Lance v2</text>
+  <text x="28" y="54" class="font subtitle">1,000 万行数据集，向量索引返回 100 个分散行号回表取原始文本与 6 KB 向量（净有效载荷仅 202 KB / 600 KB）</text>
+
+  <!-- ==================== TOP: PARQUET ==================== -->
+  <rect x="24" y="74" width="912" height="176" rx="10" fill="#fef2f2" stroke="#fca5a5" stroke-width="1.4"/>
+  <rect x="38" y="86" width="166" height="22" rx="5" fill="#dc2626"/>
+  <text x="121" y="101" text-anchor="middle" class="font tag">Apache Parquet · 350× 读放大</text>
+  <text x="216" y="102" class="font sec-title">为取 1 行 2 KB 文本，被迫整页读回并解压 1 MB Data Page（连坐 500 行无关数据！）</text>
+
+  <g transform="translate(38, 122)">
+    <!-- Row Group box -->
+    <rect x="0" y="0" width="540" height="72" rx="8" fill="#ffffff" stroke="#ef4444" stroke-width="1.5"/>
+    <text x="14" y="20" class="font box-title" fill="#b91c1c">Parquet Row Group (512 MB) → chunk_text Column Chunk → 1 MB Data Page</text>
+    <!-- 1 MB Page Bar with tiny 2KB target slice -->
+    <rect x="14" y="30" width="512" height="30" rx="4" fill="#fee2e2" stroke="#dc2626"/>
+    <rect x="242" y="30" width="12" height="30" fill="#2563eb"/>
+    <text x="126" y="49" text-anchor="middle" class="font small" fill="#991b1b">← 499 行无关数据（必须整页解压）</text>
+    <text x="394" y="49" text-anchor="middle" class="font small" fill="#991b1b">线性扫过前序行才能定位目标 →</text>
+
+    <line x1="544" y1="36" x2="584" y2="36" stroke="#dc2626" stroke-width="2" marker-end="url(#arr-r)"/>
+
+    <rect x="590" y="0" width="294" height="72" rx="8" fill="#fee2e2" stroke="#dc2626" stroke-width="1.4"/>
+    <text x="604" y="22" class="font box-title" fill="#991b1c">100 次随机回表总代价：</text>
+    <text x="604" y="42" class="mono small" fill="#991b1b">• 磁盘/S3 读取：~70 MB (350× 放大)</text>
+    <text x="604" y="60" class="mono small" fill="#991b1b">• CPU 解压量：~150–200 MB (750×)</text>
+  </g>
+  <text x="480" y="224" text-anchor="middle" class="font small" fill="#991b1b">根因：Parquet 为整列压缩与顺扫设计，Data Page 无行级字节偏移索引，随机点查极易打爆对象存储延迟与 CPU</text>
+
+  <!-- ==================== BOTTOM: LANCE V2 ==================== -->
+  <rect x="24" y="266" width="912" height="202" rx="10" fill="#ecfdf5" stroke="#6ee7b7" stroke-width="1.6"/>
+  <rect x="38" y="278" width="174" height="22" rx="5" fill="#059669"/>
+  <text x="125" y="293" text-anchor="middle" class="font tag">Lance v2 · 无 RowGroup 1× 直达</text>
+  <text x="224" y="294" class="font sec-title">取消 Row Group 束缚：大列 FullZip O(1) 精准寻址 + 小列 MiniBlock 极微块压缩</text>
+
+  <g transform="translate(38, 314)">
+    <!-- Row Address -->
+    <rect x="0" y="0" width="194" height="92" rx="8" fill="#ffffff" stroke="#059669" stroke-width="1.5"/>
+    <text x="97" y="22" text-anchor="middle" class="font box-title" fill="#047857">64-bit Row Address</text>
+    <rect x="12" y="34" width="80" height="28" rx="4" fill="#dbeafe" stroke="#2563eb"/>
+    <text x="52" y="52" text-anchor="middle" class="mono small">Frag ID</text>
+    <rect x="98" y="34" width="84" height="28" rx="4" fill="#d1fae5" stroke="#059669"/>
+    <text x="140" y="52" text-anchor="middle" class="mono small">Row Offset</text>
+    <text x="97" y="80" text-anchor="middle" class="font muted">直接算出精确字节偏移！</text>
+
+    <line x1="194" y1="46" x2="232" y2="46" stroke="#059669" stroke-width="2.2" marker-end="url(#arr-g)"/>
+
+    <!-- FullZip + MiniBlock -->
+    <rect x="238" y="0" width="342" height="92" rx="8" fill="#ffffff" stroke="#059669" stroke-width="1.5"/>
+    <text x="250" y="20" class="font box-title" fill="#065f46">按列自动匹配两种物理页布局：</text>
+    <rect x="250" y="30" width="318" height="24" rx="4" fill="#d1fae5" stroke="#059669"/>
+    <text x="409" y="46" text-anchor="middle" class="mono small" fill="#065f46">FullZip (向量 6KB / 文本 2KB): 1 次 Range Read 精准直取</text>
+    <rect x="250" y="60" width="318" height="24" rx="4" fill="#eff6ff" stroke="#3b82f6"/>
+    <text x="409" y="76" text-anchor="middle" class="mono small" fill="#1d4ed8">MiniBlock (id / category): 仅读 8～16 KB 极微压缩块</text>
+
+    <line x1="580" y1="46" x2="614" y2="46" stroke="#059669" stroke-width="2.2" marker-end="url(#arr-g)"/>
+
+    <rect x="620" y="0" width="264" height="92" rx="8" fill="#dcfce7" stroke="#059669" stroke-width="1.6"/>
+    <text x="634" y="22" class="font box-title" fill="#065f46">100 次随机回表总代价：</text>
+    <text x="634" y="43" class="mono small" fill="#047857">• 文本+标量读：~2–3 MB (降 30×)</text>
+    <text x="634" y="62" class="mono box-title" fill="#15803d">• 100 条 6KB 向量重排：仅 600 KB!</text>
+    <text x="634" y="80" class="font small" fill="#065f46">严格 1× 理论零放大（提速 100×）</text>
+  </g>
+
+  <text x="480" y="446" text-anchor="middle" class="font small" fill="#065f46">工程价值：LanceDB 得以把 TB 级原始高维向量与图片/视频留在廉价 S3 对象存储，查询期通过 O(1) 低放大点查实时精排与拼装 RAG 上下文</text>
+</svg>

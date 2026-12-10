@@ -1,0 +1,145 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540">
+  <defs>
+    <style>
+      .font { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif; }
+      .mono { font-family: "SFMono-Regular", Menlo, Monaco, Consolas, monospace; }
+      .title { font-size: 18px; font-weight: 700; fill: #0f172a; }
+      .subtitle { font-size: 12.5px; fill: #475569; }
+      .sec-title { font-size: 13.5px; font-weight: 700; fill: #0f172a; }
+      .tag { font-size: 11px; font-weight: 700; fill: #ffffff; }
+      .box-title { font-size: 12px; font-weight: 700; fill: #0f172a; }
+      .small { font-size: 11px; fill: #334155; }
+      .muted { font-size: 10.5px; fill: #64748b; }
+    </style>
+    <marker id="arr-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/>
+    </marker>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="960" height="540" rx="14" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+  <text x="28" y="34" class="font title">HNSW 多层可导航小世界图（Hierarchical Navigable Small World）搜索轨迹</text>
+  <text x="28" y="54" class="font subtitle">类比“先坐高铁跨省（Layer 2）→ 转地铁跨区（Layer 1）→ 步行精确到门牌号（Layer 0）”：以 O(log N) 跳数直达最近邻</text>
+
+  <!-- ==================== LAYER 2 (TOP EXPRESS) ==================== -->
+  <polygon points="150,82 770,82 720,176 100,176" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5"/>
+  <rect x="24" y="106" width="110" height="44" rx="7" fill="#2563eb"/>
+  <text x="79" y="125" text-anchor="middle" class="font tag">Layer 2（顶层）</text>
+  <text x="79" y="142" text-anchor="middle" class="font tag">极稀疏高速长跳</text>
+
+  <!-- Layer 2 Edges -->
+  <line x1="210" y1="130" x2="430" y2="112" stroke="#93c5fd" stroke-width="2"/>
+  <line x1="210" y1="130" x2="360" y2="156" stroke="#93c5fd" stroke-width="2"/>
+  <line x1="430" y1="112" x2="620" y2="132" stroke="#93c5fd" stroke-width="2"/>
+  <line x1="360" y1="156" x2="620" y2="132" stroke="#93c5fd" stroke-width="2"/>
+  <!-- Search Path Layer 2 -->
+  <line x1="224" y1="129" x2="416" y2="113" stroke="#dc2626" stroke-width="3" marker-end="url(#arr-red)"/>
+  <!-- Nodes Layer 2 -->
+  <circle cx="210" cy="130" r="13" fill="#2563eb" stroke="#ffffff" stroke-width="2"/>
+  <text x="210" y="134" text-anchor="middle" class="mono tag">EP</text>
+  <text x="210" y="108" text-anchor="middle" class="font small" fill="#1d4ed8">入口点</text>
+
+  <circle cx="360" cy="156" r="9" fill="#93c5fd" stroke="#2563eb" stroke-width="1.5"/>
+  <circle cx="430" cy="112" r="12" fill="#dc2626" stroke="#ffffff" stroke-width="2"/>
+  <text x="430" y="116" text-anchor="middle" class="mono tag">A</text>
+  <circle cx="620" cy="132" r="9" fill="#93c5fd" stroke="#2563eb" stroke-width="1.5"/>
+
+  <text x="780" y="118" class="font box-title" fill="#1d4ed8">第 1 步（ef = 1 贪心）</text>
+  <text x="780" y="136" class="font small">从入口点 EP 一步跨越大半空间</text>
+  <text x="780" y="152" class="font small">抵达局部最近点 A → 下降一层</text>
+
+  <!-- Vertical Drop Layer 2 -> Layer 1 -->
+  <line x1="430" y1="124" x2="430" y2="232" stroke="#2563eb" stroke-width="2.2" stroke-dasharray="5 3" marker-end="url(#arr-blue)"/>
+
+  <!-- ==================== LAYER 1 (MIDDLE) ==================== -->
+  <polygon points="150,204 770,204 720,304 100,304" fill="#ecfdf5" stroke="#10b981" stroke-width="1.5"/>
+  <rect x="24" y="232" width="110" height="44" rx="7" fill="#059669"/>
+  <text x="79" y="251" text-anchor="middle" class="font tag">Layer 1（中层）</text>
+  <text x="79" y="268" text-anchor="middle" class="font tag">中等密度区域逼近</text>
+
+  <!-- Layer 1 Edges -->
+  <line x1="210" y1="258" x2="310" y2="236" stroke="#6ee7b7" stroke-width="1.6"/>
+  <line x1="210" y1="258" x2="290" y2="282" stroke="#6ee7b7" stroke-width="1.6"/>
+  <line x1="310" y1="236" x2="430" y2="244" stroke="#6ee7b7" stroke-width="1.6"/>
+  <line x1="290" y1="282" x2="430" y2="244" stroke="#6ee7b7" stroke-width="1.6"/>
+  <line x1="430" y1="244" x2="520" y2="274" stroke="#6ee7b7" stroke-width="1.6"/>
+  <line x1="430" y1="244" x2="545" y2="226" stroke="#6ee7b7" stroke-width="1.6"/>
+  <line x1="520" y1="274" x2="620" y2="258" stroke="#6ee7b7" stroke-width="1.6"/>
+  <line x1="545" y1="226" x2="620" y2="258" stroke="#6ee7b7" stroke-width="1.6"/>
+  <line x1="520" y1="274" x2="655" y2="286" stroke="#6ee7b7" stroke-width="1.6"/>
+  <!-- Search Path Layer 1 -->
+  <line x1="440" y1="248" x2="508" y2="270" stroke="#dc2626" stroke-width="3" marker-end="url(#arr-red)"/>
+  <line x1="532" y1="271" x2="606" y2="260" stroke="#dc2626" stroke-width="3" marker-end="url(#arr-red)"/>
+
+  <!-- Nodes Layer 1 -->
+  <circle cx="210" cy="258" r="8" fill="#6ee7b7" stroke="#059669" stroke-width="1.4"/>
+  <circle cx="310" cy="236" r="8" fill="#6ee7b7" stroke="#059669" stroke-width="1.4"/>
+  <circle cx="290" cy="282" r="8" fill="#6ee7b7" stroke="#059669" stroke-width="1.4"/>
+  <circle cx="430" cy="244" r="11" fill="#059669" stroke="#ffffff" stroke-width="2"/>
+  <text x="430" y="248" text-anchor="middle" class="mono tag">A</text>
+  <circle cx="545" cy="226" r="8" fill="#6ee7b7" stroke="#059669" stroke-width="1.4"/>
+  <circle cx="520" cy="274" r="11" fill="#dc2626" stroke="#ffffff" stroke-width="2"/>
+  <text x="520" y="278" text-anchor="middle" class="mono tag">B</text>
+  <circle cx="620" cy="258" r="11" fill="#dc2626" stroke="#ffffff" stroke-width="2"/>
+  <text x="620" y="262" text-anchor="middle" class="mono tag">C</text>
+  <circle cx="655" cy="286" r="8" fill="#6ee7b7" stroke="#059669" stroke-width="1.4"/>
+
+  <text x="780" y="242" class="font box-title" fill="#047857">第 2 步（逐跳逼近）</text>
+  <text x="780" y="260" class="font small">以 A 为新起点在更细网络</text>
+  <text x="780" y="276" class="font small">跳到 B → C，逼近目标片区</text>
+
+  <!-- Vertical Drop Layer 1 -> Layer 0 -->
+  <line x1="620" y1="270" x2="620" y2="378" stroke="#2563eb" stroke-width="2.2" stroke-dasharray="5 3" marker-end="url(#arr-blue)"/>
+
+  <!-- ==================== LAYER 0 (DENSE BASE) ==================== -->
+  <polygon points="150,334 770,334 720,446 100,446" fill="#faf5ff" stroke="#a855f7" stroke-width="1.6"/>
+  <rect x="24" y="366" width="110" height="44" rx="7" fill="#7c3aed"/>
+  <text x="79" y="385" text-anchor="middle" class="font tag">Layer 0（底层）</text>
+  <text x="79" y="402" text-anchor="middle" class="font tag">全量向量精密搜索</text>
+
+  <!-- Dense Mesh Edges Layer 0 -->
+  <g stroke="#d8b4fe" stroke-width="1.3">
+    <line x1="190" y1="396" x2="260" y2="368"/><line x1="190" y1="396" x2="275" y2="424"/>
+    <line x1="260" y1="368" x2="345" y2="386"/><line x1="275" y1="424" x2="345" y2="386"/>
+    <line x1="345" y1="386" x2="430" y2="366"/><line x1="345" y1="386" x2="445" y2="420"/>
+    <line x1="430" y1="366" x2="520" y2="394"/><line x1="445" y1="420" x2="520" y2="394"/>
+    <line x1="520" y1="394" x2="620" y2="390"/><line x1="520" y1="394" x2="585" y2="426"/>
+    <line x1="620" y1="390" x2="682" y2="366"/><line x1="620" y1="390" x2="690" y2="414"/>
+    <line x1="585" y1="426" x2="690" y2="414"/><line x1="682" y1="366" x2="690" y2="414"/>
+    <line x1="620" y1="390" x2="652" y2="396"/>
+  </g>
+  <!-- Search Path Layer 0 -->
+  <line x1="628" y1="392" x2="678" y2="410" stroke="#dc2626" stroke-width="3" marker-end="url(#arr-red)"/>
+  <line x1="628" y1="386" x2="670" y2="370" stroke="#dc2626" stroke-width="2.2" marker-end="url(#arr-red)"/>
+
+  <!-- Nodes Layer 0 -->
+  <g fill="#c084fc" stroke="#7c3aed" stroke-width="1.2">
+    <circle cx="190" cy="396" r="7"/><circle cx="260" cy="368" r="7"/>
+    <circle cx="275" cy="424" r="7"/><circle cx="345" cy="386" r="7"/>
+    <circle cx="430" cy="366" r="7"/><circle cx="445" cy="420" r="7"/>
+    <circle cx="520" cy="394" r="7"/><circle cx="585" cy="426" r="7"/>
+  </g>
+  <!-- Active & Top-K Result Nodes -->
+  <circle cx="620" cy="390" r="10" fill="#7c3aed" stroke="#ffffff" stroke-width="2"/>
+  <text x="620" y="394" text-anchor="middle" class="mono tag">C</text>
+  <circle cx="682" cy="366" r="10" fill="#16a34a" stroke="#ffffff" stroke-width="2"/>
+  <text x="682" y="370" text-anchor="middle" class="mono tag">K2</text>
+  <circle cx="690" cy="414" r="11" fill="#16a34a" stroke="#ffffff" stroke-width="2"/>
+  <text x="690" y="418" text-anchor="middle" class="mono tag">K1</text>
+
+  <!-- Query Star Point -->
+  <polygon points="658,382 662,392 672,392 664,398 667,408 658,402 649,408 652,398 644,392 654,392" fill="#f59e0b" stroke="#b45309" stroke-width="1.2"/>
+  <text x="658" y="432" text-anchor="middle" class="font box-title" fill="#b45309">Query q</text>
+
+  <text x="780" y="368" class="font box-title" fill="#6b21a8">第 3 步（efSearch 队列）</text>
+  <text x="780" y="386" class="font small">在底层用宽度 efSearch</text>
+  <text x="780" y="402" class="font small">优先队列精搜局部邻居，</text>
+  <text x="780" y="418" class="font small" fill="#15803d">召回 Top-K（K1, K2...）</text>
+
+  <!-- Footer Tradeoff Bar -->
+  <rect x="24" y="464" width="912" height="58" rx="8" fill="#f8fafc" stroke="#cbd5e1"/>
+  <text x="40" y="486" class="font box-title">三大核心旋钮权衡：M（单点最大连边数，越大图越稠密、内存越大）· efConstruction（建图搜索宽度）· efSearch（查询候选宽度，越大 Recall 越高、延迟越长）</text>
+  <text x="40" y="507" class="font small" fill="#475569">工程现实：1 亿条 768 维向量建 HNSW（M=16）常需约 300+ GB 内存；删改通常先打 Tombstone，持续修改会劣化图连通性，需后台定时重建/Compaction</text>
+</svg>

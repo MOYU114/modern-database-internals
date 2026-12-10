@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 510" width="960" height="510">
+  <defs>
+    <style>
+      .font { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif; }
+      .mono { font-family: "SFMono-Regular", Menlo, Monaco, Consolas, monospace; }
+      .title { font-size: 18px; font-weight: 700; fill: #0f172a; }
+      .subtitle { font-size: 12.5px; fill: #475569; }
+      .sec-title { font-size: 14px; font-weight: 700; fill: #0f172a; }
+      .tag { font-size: 11px; font-weight: 700; fill: #ffffff; }
+      .box-title { font-size: 12px; font-weight: 700; fill: #0f172a; }
+      .small { font-size: 11px; fill: #334155; }
+      .muted { font-size: 10.5px; fill: #64748b; }
+    </style>
+    <marker id="arr-a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#d97706"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="960" height="510" rx="14" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+  <text x="28" y="34" class="font title">一致性哈希圆环（Consistent Hashing Ring）与虚拟节点消除倾斜</text>
+  <text x="28" y="54" class="font subtitle">环空间简化为 [0, 1000)：Key 顺时针落入第一个遇到的节点；虚拟节点把 5.25 倍倾斜压平至 1.1 倍并避免宕机雪崩</text>
+
+  <!-- ==================== LEFT: RAW 3-NODE RING (SKEWED) ==================== -->
+  <rect x="24" y="72" width="446" height="418" rx="10" fill="#fef2f2" stroke="#fca5a5" stroke-width="1.4"/>
+  <rect x="38" y="84" width="166" height="22" rx="5" fill="#dc2626"/>
+  <text x="121" y="99" text-anchor="middle" class="font tag">原始 3 物理节点 · 严重倾斜</text>
+  <text x="214" y="100" class="font sec-title">N3 独揽 63% 环空间！</text>
+
+  <!-- Ring Center (247, 256), R = 104 -->
+  <!-- Base circle -->
+  <circle cx="247" cy="256" r="104" fill="#ffffff" stroke="#e2e8f0" stroke-width="14"/>
+  <!-- N3 heavy arc: 220 (79.2 deg) to 850 (306 deg) => huge red arc clockwise!
+       Angles from 12 o'clock (0 = top):
+       val v -> angle_rad = (v/1000)*2*pi - pi/2
+       v=100: 36 deg -> x = 247 + 104*sin(36)=308.1, y = 256 - 104*cos(36)=171.9
+       v=220: 79.2 deg -> x = 247 + 104*sin(79.2)=349.2, y = 256 - 104*cos(79.2)=236.5
+       v=850: 306 deg -> x = 247 + 104*sin(306)=162.9, y = 256 - 104*cos(306)=194.9
+  -->
+  <!-- N3 Arc (220 -> 850, 226.8 deg > 180 => large-arc=1) -->
+  <path d="M 349.2 236.5 A 104 104 0 1 1 162.9 194.9" fill="none" stroke="#fca5a5" stroke-width="14"/>
+  <!-- N1 Arc (850 -> 100, 90 deg) -->
+  <path d="M 162.9 194.9 A 104 104 0 0 1 308.1 171.9" fill="none" stroke="#93c5fd" stroke-width="14"/>
+  <!-- N2 Arc (100 -> 220, 43.2 deg) -->
+  <path d="M 308.1 171.9 A 104 104 0 0 1 349.2 236.5" fill="none" stroke="#86efac" stroke-width="14"/>
+
+  <!-- Ring Tick 0 -->
+  <line x1="247" y1="142" x2="247" y2="160" stroke="#64748b" stroke-width="1.5"/>
+  <text x="247" y="136" text-anchor="middle" class="mono muted">0 / 1000</text>
+
+  <!-- Physical Nodes on Left Ring -->
+  <circle cx="308" cy="172" r="14" fill="#2563eb" stroke="#ffffff" stroke-width="2.5"/>
+  <text x="308" y="176" text-anchor="middle" class="mono tag">N1</text>
+  <text x="348" y="168" class="mono small" fill="#1d4ed8">N1=100 (25%)</text>
+
+  <circle cx="349" cy="236" r="14" fill="#059669" stroke="#ffffff" stroke-width="2.5"/>
+  <text x="349" y="240" text-anchor="middle" class="mono tag">N2</text>
+  <text x="370" y="242" class="mono small" fill="#047857">N2=220 (12%)</text>
+
+  <circle cx="163" cy="195" r="15" fill="#dc2626" stroke="#ffffff" stroke-width="2.5"/>
+  <text x="163" y="199" text-anchor="middle" class="mono tag">N3</text>
+  <text x="112" y="192" text-anchor="middle" class="mono box-title" fill="#b91c1c">N3=850</text>
+  <text x="112" y="208" text-anchor="middle" class="font small" fill="#b91c1c">(占 63%!)</text>
+
+  <!-- Center Warning -->
+  <text x="247" y="248" text-anchor="middle" class="font box-title" fill="#b91c1c">最重 / 最轻 = 5.25×</text>
+  <text x="247" y="268" text-anchor="middle" class="font small" fill="#991b1b">顺时针路由 →</text>
+  <text x="247" y="286" text-anchor="middle" class="font muted">若 N3 宕机，63% 流量</text>
+  <text x="247" y="302" text-anchor="middle" class="font muted">瞬间全砸向 N1 雪崩！</text>
+
+  <rect x="42" y="388" width="410" height="86" rx="7" fill="#ffffff" stroke="#fecaca"/>
+  <text x="54" y="408" class="font box-title" fill="#b91c1c">为什么原始哈希环在少节点下必翻车？</text>
+  <text x="54" y="428" class="font small">• 3 台物理机随机落在环上几乎不可能等距，天然产生巨型空洞弧段</text>
+  <text x="54" y="446" class="font small">• N3 负责 (220, 850] 整整 63% 键空间，CPU 与磁盘率先被打穿</text>
+  <text x="54" y="464" class="font small">• 故障迁移全部压给唯一顺时针后继 N1，极易引发连锁雪崩</text>
+
+  <!-- ==================== RIGHT: VIRTUAL NODES RING ==================== -->
+  <rect x="490" y="72" width="446" height="418" rx="10" fill="#ecfdf5" stroke="#6ee7b7" stroke-width="1.6"/>
+  <rect x="504" y="84" width="176" height="22" rx="5" fill="#059669"/>
+  <text x="592" y="99" text-anchor="middle" class="font tag">引入虚拟节点 · 均匀打散</text>
+  <text x="690" y="100" class="font sec-title">每机 150 虚节点（示意各 3 个）</text>
+
+  <!-- Right Ring Center (713, 256), R = 104 -->
+  <circle cx="713" cy="256" r="104" fill="#ffffff" stroke="#d1fae5" stroke-width="14"/>
+  <!-- Ring Tick 0 -->
+  <line x1="713" y1="142" x2="713" y2="160" stroke="#64748b" stroke-width="1.5"/>
+  <text x="713" y="136" text-anchor="middle" class="mono muted">0 / 1000</text>
+
+  <!-- 9 Interleaved Virtual Nodes around the ring (every 40 deg: 30, 70, 110, 150, 190, 230, 270, 310, 350) -->
+  <!-- 30 deg: N1#1 (x=765, y=166) -->
+  <circle cx="765" cy="166" r="11" fill="#2563eb" stroke="#ffffff" stroke-width="2"/><text x="765" y="170" text-anchor="middle" class="mono muted" fill="#ffffff">1a</text>
+  <!-- 70 deg: N2#1 (x=811, y=220) -->
+  <circle cx="811" cy="220" r="11" fill="#059669" stroke="#ffffff" stroke-width="2"/><text x="811" y="224" text-anchor="middle" class="mono muted" fill="#ffffff">2a</text>
+  <!-- 125 deg (v=347): N3#1 (x=798, y=316) -->
+  <circle cx="798" cy="316" r="12" fill="#dc2626" stroke="#ffffff" stroke-width="2.2"/><text x="798" y="320" text-anchor="middle" class="mono muted" fill="#ffffff">3a</text>
+  <text x="846" y="322" class="mono box-title" fill="#b91c1c">N3#1 (350)</text>
+  <!-- 165 deg: N1#2 (x=740, y=356) -->
+  <circle cx="740" cy="356" r="11" fill="#2563eb" stroke="#ffffff" stroke-width="2"/><text x="740" y="360" text-anchor="middle" class="mono muted" fill="#ffffff">1b</text>
+  <!-- 205 deg: N2#2 (x=669, y=350) -->
+  <circle cx="669" cy="350" r="11" fill="#059669" stroke="#ffffff" stroke-width="2"/><text x="669" y="354" text-anchor="middle" class="mono muted" fill="#ffffff">2b</text>
+  <!-- 245 deg: N3#2 (x=619, y=300) -->
+  <circle cx="619" cy="300" r="11" fill="#dc2626" stroke="#ffffff" stroke-width="2"/><text x="619" y="304" text-anchor="middle" class="mono muted" fill="#ffffff">3b</text>
+  <!-- 285 deg: N1#3 (x=613, y=229) -->
+  <circle cx="613" cy="229" r="11" fill="#2563eb" stroke="#ffffff" stroke-width="2"/><text x="613" y="233" text-anchor="middle" class="mono muted" fill="#ffffff">1c</text>
+  <!-- 325 deg: N2#3 (x=653, y=171) -->
+  <circle cx="653" cy="171" r="11" fill="#059669" stroke="#ffffff" stroke-width="2"/><text x="653" y="175" text-anchor="middle" class="mono muted" fill="#ffffff">2c</text>
+  <!-- 352 deg: N3#3 (x=698, y=153) -->
+  <circle cx="698" cy="153" r="11" fill="#dc2626" stroke="#ffffff" stroke-width="2"/><text x="698" y="157" text-anchor="middle" class="mono muted" fill="#ffffff">3c</text>
+
+  <!-- Key="user:42" at v=310 (111.6 deg: x=810, y=294) -> clockwise arrow to N3#1 (350) -->
+  <polygon points="811,280 815,289 824,289 817,295 819,304 811,298 803,304 805,295 798,289 807,289" fill="#f59e0b" stroke="#b45309" stroke-width="1.2"/>
+  <text x="875" y="278" text-anchor="middle" class="mono box-title" fill="#b45309">user:42</text>
+  <text x="875" y="294" text-anchor="middle" class="mono small" fill="#92400e">hash=310</text>
+  <path d="M 812 298 A 118 118 0 0 1 805 314" fill="none" stroke="#d97706" stroke-width="2.4" marker-end="url(#arr-a)"/>
+
+  <!-- Center Info -->
+  <text x="713" y="244" text-anchor="middle" class="font box-title" fill="#047857">各机稳定占 31%～35%</text>
+  <text x="713" y="264" text-anchor="middle" class="mono small" fill="#065f46">O(log V) TreeMap 二分</text>
+  <text x="713" y="284" text-anchor="middle" class="font muted">蓝=N1 · 绿=N2 · 红=N3</text>
+
+  <rect x="508" y="388" width="410" height="86" rx="7" fill="#ffffff" stroke="#a7f3d0"/>
+  <text x="520" y="408" class="font box-title" fill="#047857">虚拟节点带来的三重架构红利：</text>
+  <text x="520" y="428" class="font small">• 路由极快：所有虚节点按哈希值排序，收到 user:42 (310) 二分秒定 N3#1 (350)</text>
+  <text x="520" y="446" class="font small">• 宕机分摊：若 N3 宕机，其 150 个碎区间均匀分摊给 N1 与 N2（各仅增 ~16%）</text>
+  <text x="520" y="464" class="font small">• 异构机器加权：高配机挂 300 虚节点、低配机挂 100 虚节点，天然按算力分流</text>
+</svg>

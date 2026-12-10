@@ -80,6 +80,10 @@ function is_visible(trx_id, rv):
 | **RR（可重复读）** | 复用 T3 旧视图：`m_ids=[101, 102]`, `min=101`, `max=104`, `creator=102` | `104 >= 104` (规则 3 不可见) -> `101 in m_ids` (规则 4 不可见) -> `103 not in m_ids` (规则 4 可见) | **`300`**（可重复读） |
 | **RC（读已提交）** | T5 重建新视图：`m_ids=[102]`, `min=102`, `max=105`, `creator=102` | `102 <= 104 < 105` 且 `104 not in [102]` (规则 4 可见) | **`400`**（读到新提交） |
 
+把 T5 时刻的版本链、ReadView 事务 ID 坐标轴分区以及 RR 与 RC 的分叉画在一张图上，四条可见性规则一目了然：
+
+![InnoDB MVCC 可视化：Undo Log 版本链与 ReadView 事务 ID 数轴裁决](../assets/diagrams/mvcc-undo-chain-readview.svg)
+
 若事务 `102` 自己在 T5 后执行 `UPDATE`（写入 `DB_TRX_ID=102`），再次读取时直接命中规则 1 看到自己的修改；若版本链回溯到初始记录 `DB_TRX_ID=90`，则命中规则 2 (`90 < 101`) 直接可见。四条规则共同构成了完整的快照边界。
 
 ### 1.1.4 PostgreSQL 堆表元组头与 `VACUUM` 差异

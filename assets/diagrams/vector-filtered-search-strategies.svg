@@ -1,0 +1,141 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 510" width="960" height="510">
+  <defs>
+    <style>
+      .font { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif; }
+      .mono { font-family: "SFMono-Regular", Menlo, Monaco, Consolas, monospace; }
+      .title { font-size: 18px; font-weight: 700; fill: #0f172a; }
+      .subtitle { font-size: 12.5px; fill: #475569; }
+      .sec-title { font-size: 13.5px; font-weight: 700; fill: #0f172a; }
+      .tag { font-size: 11px; font-weight: 700; fill: #ffffff; }
+      .box-title { font-size: 12px; font-weight: 700; fill: #0f172a; }
+      .small { font-size: 11px; fill: #334155; }
+      .muted { font-size: 10.5px; fill: #64748b; }
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="960" height="510" rx="14" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+  <text x="28" y="34" class="font title">向量 + 结构化过滤（Filtered ANN）三路线几何对比：为什么后过滤会凑不齐 Top-K？</text>
+  <text x="28" y="54" class="font subtitle">场景：WHERE tenant_id = 'A' AND in_stock = true（选择率仅 5%，蓝点=满足条件，灰点=不满足）求 Top-4 最近邻</text>
+
+  <!-- ==================== COL 1: POST-FILTERING ==================== -->
+  <rect x="24" y="74" width="292" height="352" rx="10" fill="#fef2f2" stroke="#fca5a5" stroke-width="1.4"/>
+  <rect x="38" y="86" width="144" height="22" rx="5" fill="#dc2626"/>
+  <text x="110" y="101" text-anchor="middle" class="font tag">1. 后过滤 Post-Filter</text>
+  <text x="38" y="128" class="font sec-title">先找全局 Top-4，再扔灰点</text>
+
+  <!-- Visual Circle Plot 1 -->
+  <rect x="38" y="140" width="264" height="190" rx="8" fill="#ffffff" stroke="#fecaca"/>
+  <!-- Search radius circle -->
+  <circle cx="170" cy="235" r="56" fill="#fee2e2" fill-opacity="0.45" stroke="#dc2626" stroke-width="1.6" stroke-dasharray="4 3"/>
+  <!-- Query star -->
+  <circle cx="170" cy="235" r="7" fill="#f59e0b" stroke="#b45309" stroke-width="1.5"/>
+  <text x="170" y="254" text-anchor="middle" class="mono small" fill="#b45309">q</text>
+
+  <!-- Inside Top-4 circle: 3 gray + only 1 blue! -->
+  <circle cx="144" cy="214" r="7" fill="#94a3b8"/>
+  <text x="144" y="218" text-anchor="middle" class="mono muted" fill="#ffffff">×</text>
+  <circle cx="196" cy="212" r="7" fill="#94a3b8"/>
+  <text x="196" y="216" text-anchor="middle" class="mono muted" fill="#ffffff">×</text>
+  <circle cx="192" cy="260" r="7" fill="#94a3b8"/>
+  <text x="192" y="264" text-anchor="middle" class="mono muted" fill="#ffffff">×</text>
+  <circle cx="142" cy="256" r="8" fill="#2563eb" stroke="#ffffff" stroke-width="1.5"/>
+  <text x="142" y="260" text-anchor="middle" class="mono tag">✓</text>
+
+  <!-- Outside circle: more blue valid points missed! -->
+  <circle cx="88" cy="176" r="7" fill="#2563eb" opacity="0.65"/>
+  <circle cx="250" cy="178" r="7" fill="#2563eb" opacity="0.65"/>
+  <circle cx="248" cy="296" r="7" fill="#2563eb" opacity="0.65"/>
+  <circle cx="82" cy="292" r="7" fill="#94a3b8" opacity="0.5"/>
+  <circle cx="170" cy="160" r="6" fill="#94a3b8" opacity="0.5"/>
+  <circle cx="268" cy="238" r="6" fill="#94a3b8" opacity="0.5"/>
+
+  <text x="170" y="318" text-anchor="middle" class="font box-title" fill="#b91c1c">要 Top-4，结果只剩 1 条！</text>
+
+  <rect x="38" y="340" width="264" height="74" rx="7" fill="#ffffff" stroke="#fecaca"/>
+  <text x="48" y="359" class="font box-title" fill="#b91c1c">致命缺陷（低选择率下）：</text>
+  <text x="48" y="377" class="font small">• 绝大部分近邻不属于该租户，被扔光</text>
+  <text x="48" y="394" class="font small">• 凑不齐 K 条或 Recall 断崖下跌</text>
+  <text x="48" y="408" class="font muted">仅适合过滤极宽松（选择率 &gt; 50%）</text>
+
+  <!-- ==================== COL 2: PRE-FILTERING ==================== -->
+  <rect x="334" y="74" width="292" height="352" rx="10" fill="#fffbeb" stroke="#fcd34d" stroke-width="1.4"/>
+  <rect x="348" y="86" width="144" height="22" rx="5" fill="#d97706"/>
+  <text x="420" y="101" text-anchor="middle" class="font tag">2. 先过滤 Pre-Filter</text>
+  <text x="348" y="128" class="font sec-title">先用标量索引求 Bitmap，再扫蓝点</text>
+
+  <!-- Visual Plot 2 -->
+  <rect x="348" y="140" width="264" height="190" rx="8" fill="#ffffff" stroke="#fde68a"/>
+  <circle cx="480" cy="235" r="7" fill="#f59e0b" stroke="#b45309" stroke-width="1.5"/>
+  <text x="480" y="254" text-anchor="middle" class="mono small" fill="#b45309">q</text>
+
+  <!-- Gray points faded out -->
+  <g fill="#e2e8f0">
+    <circle cx="454" cy="214" r="6"/><circle cx="506" cy="212" r="6"/>
+    <circle cx="502" cy="260" r="6"/><circle cx="392" cy="292" r="6"/>
+    <circle cx="480" cy="160" r="6"/><circle cx="578" cy="238" r="6"/>
+  </g>
+  <!-- Direct exact distance lines to all 4 surviving blue points -->
+  <line x1="480" y1="235" x2="452" y2="256" stroke="#d97706" stroke-width="1.8"/>
+  <line x1="480" y1="235" x2="398" y2="176" stroke="#d97706" stroke-width="1.8"/>
+  <line x1="480" y1="235" x2="560" y2="178" stroke="#d97706" stroke-width="1.8"/>
+  <line x1="480" y1="235" x2="558" y2="296" stroke="#d97706" stroke-width="1.8"/>
+
+  <circle cx="452" cy="256" r="8" fill="#2563eb" stroke="#ffffff" stroke-width="1.5"/>
+  <circle cx="398" cy="176" r="8" fill="#2563eb" stroke="#ffffff" stroke-width="1.5"/>
+  <circle cx="560" cy="178" r="8" fill="#2563eb" stroke="#ffffff" stroke-width="1.5"/>
+  <circle cx="558" cy="296" r="8" fill="#2563eb" stroke="#ffffff" stroke-width="1.5"/>
+
+  <text x="480" y="318" text-anchor="middle" class="font box-title" fill="#b45309">精确扫完 4 个蓝点 → 100% 召回！</text>
+
+  <rect x="348" y="340" width="264" height="74" rx="7" fill="#ffffff" stroke="#fde68a"/>
+  <text x="358" y="359" class="font box-title" fill="#b45309">适用边界与痛点：</text>
+  <text x="358" y="377" class="font small">• 过滤极严（剩余 &lt; 1～5 万行）最快最准</text>
+  <text x="358" y="394" class="font small">• 但若剩下 200 万蓝点 → 退化暴力全扫</text>
+  <text x="358" y="408" class="font muted">且不能直接删边，否则把 HNSW 图剪断！</text>
+
+  <!-- ==================== COL 3: FILTERED HNSW / ACORN ==================== -->
+  <rect x="644" y="74" width="292" height="352" rx="10" fill="#ecfdf5" stroke="#6ee7b7" stroke-width="1.6"/>
+  <rect x="658" y="86" width="170" height="22" rx="5" fill="#059669"/>
+  <text x="743" y="101" text-anchor="middle" class="font tag">3. 过滤感知图遍历（最优解）</text>
+  <text x="658" y="128" class="font sec-title">Filterable HNSW / ACORN 连通桥接</text>
+
+  <!-- Visual Plot 3: Graph showing broken gray bridge vs added blue shortcut edge -->
+  <rect x="658" y="140" width="264" height="190" rx="8" fill="#ffffff" stroke="#a7f3d0"/>
+  <!-- Broken path via gray nodes -->
+  <line x1="706" y1="210" x2="770" y2="210" stroke="#cbd5e1" stroke-width="1.8" stroke-dasharray="3 3"/>
+  <line x1="770" y1="210" x2="824" y2="210" stroke="#cbd5e1" stroke-width="1.8" stroke-dasharray="3 3"/>
+  <line x1="824" y1="210" x2="878" y2="210" stroke="#cbd5e1" stroke-width="1.8" stroke-dasharray="3 3"/>
+  <text x="795" y="198" text-anchor="middle" class="font muted">灰节点剪断原图路径</text>
+
+  <!-- Green shortcut edge (Qdrant Payload Edge / ACORN 2-hop expansion) -->
+  <path d="M 706 202 C 745 148, 840 148, 878 202" fill="none" stroke="#059669" stroke-width="2.6"/>
+  <text x="792" y="160" text-anchor="middle" class="font box-title" fill="#047857">补充同租户连边 / 二跳越障</text>
+
+  <!-- Lower connected blue path -->
+  <line x1="706" y1="218" x2="762" y2="274" stroke="#059669" stroke-width="2.2"/>
+  <line x1="762" y1="274" x2="866" y2="274" stroke="#059669" stroke-width="2.2"/>
+  <line x1="878" y1="218" x2="866" y2="274" stroke="#059669" stroke-width="2.2"/>
+
+  <!-- Nodes -->
+  <circle cx="706" cy="210" r="10" fill="#2563eb" stroke="#ffffff" stroke-width="1.8"/>
+  <text x="706" y="214" text-anchor="middle" class="mono tag">A</text>
+  <circle cx="770" cy="210" r="8" fill="#cbd5e1"/>
+  <circle cx="824" cy="210" r="8" fill="#cbd5e1"/>
+  <circle cx="878" cy="210" r="10" fill="#2563eb" stroke="#ffffff" stroke-width="1.8"/>
+  <text x="878" y="214" text-anchor="middle" class="mono tag">D</text>
+  <circle cx="762" cy="274" r="10" fill="#2563eb" stroke="#ffffff" stroke-width="1.8"/>
+  <circle cx="866" cy="274" r="10" fill="#2563eb" stroke="#ffffff" stroke-width="1.8"/>
+
+  <text x="790" y="318" text-anchor="middle" class="font box-title" fill="#047857">既保持图连通，又只在蓝点计入 Top-K！</text>
+
+  <rect x="658" y="340" width="264" height="74" rx="7" fill="#ffffff" stroke="#a7f3d0"/>
+  <text x="668" y="359" class="font box-title" fill="#047857">工业界主流解法：</text>
+  <text x="668" y="377" class="font small">• Qdrant：按 Payload 索引补建子图连边</text>
+  <text x="668" y="394" class="font small">• ACORN：遍历中动态扩展二跳有效邻居</text>
+  <text x="668" y="408" class="font small">• Milvus / pgvector：迭代扩容 + 基数路由</text>
+
+  <!-- Bottom Routing Bar -->
+  <rect x="24" y="440" width="912" height="54" rx="8" fill="#f8fafc" stroke="#cbd5e1"/>
+  <text x="480" y="462" text-anchor="middle" class="font box-title">生产优化器自适应选路规则（按过滤后剩余基数自动切换）：</text>
+  <text x="480" y="482" text-anchor="middle" class="font small" fill="#334155">剩余 &lt; 1 万行（极严过滤）→ 走 Pre-Filter 精确 SIMD 扫描  ｜  中等选择率（5%～50%）→ 走 Filtered-HNSW / ACORN  ｜  极宽过滤（&gt; 70%）→ 走标准 HNSW + 轻量后验</text>
+</svg>

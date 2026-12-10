@@ -1,0 +1,147 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540">
+  <defs>
+    <style>
+      .font { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif; }
+      .mono { font-family: "SFMono-Regular", Menlo, Monaco, Consolas, monospace; }
+      .title { font-size: 18px; font-weight: 700; fill: #0f172a; }
+      .subtitle { font-size: 12.5px; fill: #475569; }
+      .sec-title { font-size: 14px; font-weight: 700; fill: #0f172a; }
+      .tag { font-size: 11px; font-weight: 700; fill: #ffffff; }
+      .box-title { font-size: 12px; font-weight: 700; fill: #0f172a; }
+      .small { font-size: 11px; fill: #334155; }
+      .muted { font-size: 10px; fill: #64748b; }
+    </style>
+    <pattern id="diag-red" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <line x1="0" y1="0" x2="0" y2="6" stroke="#dc2626" stroke-width="2.2"/>
+    </pattern>
+    <pattern id="diag-green" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <line x1="0" y1="0" x2="0" y2="6" stroke="#059669" stroke-width="2.2"/>
+    </pattern>
+  </defs>
+
+  <rect x="0" y="0" width="960" height="540" rx="14" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+  <text x="28" y="34" class="font title">可视化对比：等宽直方图（Equi-Width）vs 等深直方图（Equi-Depth）</text>
+  <text x="28" y="54" class="font subtitle">100,000 笔强左偏电商订单（80% 集中在 0～100 元），查询 WHERE amount BETWEEN 0 AND 25（真实约 20,000 行）</text>
+
+  <!-- ==================== LEFT CHART: EQUI-WIDTH ==================== -->
+  <rect x="24" y="72" width="446" height="352" rx="10" fill="#fef2f2" stroke="#fca5a5" stroke-width="1.4"/>
+  <rect x="38" y="84" width="136" height="22" rx="5" fill="#dc2626"/>
+  <text x="106" y="99" text-anchor="middle" class="font tag">等宽 · Equi-Width</text>
+  <text x="184" y="100" class="font sec-title">按金额等长切 4 桶（每桶宽 2,500 元）</text>
+
+  <!-- Plot Area Left (origin at x=78, y=322; width=360, height=195) -->
+  <rect x="44" y="116" width="406" height="240" rx="8" fill="#ffffff" stroke="#fecaca"/>
+
+  <!-- Gridlines -->
+  <line x1="88" y1="142" x2="432" y2="142" stroke="#f1f5f9" stroke-width="1"/>
+  <line x1="88" y1="186" x2="432" y2="186" stroke="#f1f5f9" stroke-width="1"/>
+  <line x1="88" y1="230" x2="432" y2="230" stroke="#f1f5f9" stroke-width="1"/>
+  <line x1="88" y1="274" x2="432" y2="274" stroke="#f1f5f9" stroke-width="1"/>
+
+  <!-- Y Axis & Labels -->
+  <line x1="88" y1="132" x2="88" y2="318" stroke="#64748b" stroke-width="1.5"/>
+  <text x="82" y="146" text-anchor="end" class="mono muted">100k</text>
+  <text x="82" y="190" text-anchor="end" class="mono muted">75k</text>
+  <text x="82" y="234" text-anchor="end" class="mono muted">50k</text>
+  <text x="82" y="278" text-anchor="end" class="mono muted">25k</text>
+  <text x="82" y="320" text-anchor="end" class="mono muted">0</text>
+  <text x="54" y="226" text-anchor="middle" class="font muted" transform="rotate(-90 54 226)">桶内订单行数</text>
+
+  <!-- X Axis -->
+  <line x1="88" y1="318" x2="436" y2="318" stroke="#64748b" stroke-width="1.5"/>
+
+  <!-- Equi-Width Bars (scale: 100k = 176px => 1.76px per 1k) -->
+  <!-- Bar 1: [0, 2500] = 91k => h=160px, y=158 -->
+  <rect x="94" y="158" width="80" height="160" rx="3" fill="#fecaca" stroke="#dc2626" stroke-width="1.6"/>
+  <!-- Shaded query slice [0, 25] = 1% of width (visual sliver 5px) -->
+  <rect x="94" y="158" width="6" height="160" fill="url(#diag-red)"/>
+  <text x="134" y="150" text-anchor="middle" class="mono box-title" fill="#b91c1c">91,000</text>
+
+  <!-- Bar 2: [2500, 5000] = 4k => h=10px -->
+  <rect x="178" y="308" width="80" height="10" rx="2" fill="#e2e8f0" stroke="#94a3b8"/>
+  <text x="218" y="301" text-anchor="middle" class="mono muted">4,000</text>
+
+  <!-- Bar 3: [5000, 7500] = 3k => h=7px -->
+  <rect x="262" y="311" width="80" height="7" rx="2" fill="#e2e8f0" stroke="#94a3b8"/>
+  <text x="302" y="304" text-anchor="middle" class="mono muted">3,000</text>
+
+  <!-- Bar 4: [7500, 10000] = 2k => h=5px -->
+  <rect x="346" y="313" width="80" height="5" rx="2" fill="#e2e8f0" stroke="#94a3b8"/>
+  <text x="386" y="306" text-anchor="middle" class="mono muted">2,000</text>
+
+  <!-- True Spike Overlay (dashed blue curve) -->
+  <path d="M 94 134 C 98 138, 102 285, 114 306 C 145 312, 260 315, 424 316" fill="none" stroke="#2563eb" stroke-width="2" stroke-dasharray="4 3"/>
+  <text x="200" y="180" class="font small" fill="#2563eb">← 蓝色虚线：真实左偏分布尖峰</text>
+  <text x="200" y="196" class="font small" fill="#b91c1c">← 左侧极细红纹：查询 [0, 25]</text>
+  <text x="200" y="212" class="font small" fill="#b91c1c">   仅占桶 1 宽度的 1%！</text>
+  <text x="200" y="264" class="font muted">右方 3 个桶几乎全是空的，白白浪费分辨率</text>
+
+  <!-- X Ticks -->
+  <text x="94" y="334" text-anchor="middle" class="mono muted">0</text>
+  <text x="176" y="334" text-anchor="middle" class="mono muted">2.5k</text>
+  <text x="260" y="334" text-anchor="middle" class="mono muted">5k</text>
+  <text x="344" y="334" text-anchor="middle" class="mono muted">7.5k</text>
+  <text x="426" y="334" text-anchor="middle" class="mono muted">10k元</text>
+
+  <!-- Left Callout -->
+  <rect x="44" y="366" width="406" height="46" rx="7" fill="#fee2e2" stroke="#dc2626"/>
+  <text x="247" y="385" text-anchor="middle" class="mono box-title" fill="#991b1b">线性插值估算：(25 / 2500) × 91,000 = 910 行</text>
+  <text x="247" y="403" text-anchor="middle" class="font small" fill="#b91c1c">× 真实约 20,000 行 → 严重低估 22 倍！优化器极易误选索引回表</text>
+
+  <!-- ==================== RIGHT CHART: EQUI-DEPTH ==================== -->
+  <rect x="490" y="72" width="446" height="352" rx="10" fill="#ecfdf5" stroke="#6ee7b7" stroke-width="1.4"/>
+  <rect x="504" y="84" width="136" height="22" rx="5" fill="#059669"/>
+  <text x="572" y="99" text-anchor="middle" class="font tag">等深 · Equi-Depth</text>
+  <text x="650" y="100" class="font sec-title">按行数等面积切 4 桶（每桶 25,000 行）</text>
+
+  <!-- Plot Area Right -->
+  <rect x="510" y="116" width="406" height="240" rx="8" fill="#ffffff" stroke="#a7f3d0"/>
+  <text x="713" y="136" text-anchor="middle" class="font small" fill="#047857">高度 = 密度（行数 / 桶宽），面积 = 桶内行数（4 个矩形面积完全相等 = 25,000！）</text>
+
+  <!-- Axes -->
+  <line x1="554" y1="146" x2="554" y2="318" stroke="#64748b" stroke-width="1.5"/>
+  <line x1="554" y1="318" x2="902" y2="318" stroke="#64748b" stroke-width="1.5"/>
+  <text x="526" y="234" text-anchor="middle" class="font muted" transform="rotate(-90 526 234)">局部概率密度</text>
+
+  <!-- Equi-Depth Variable-Width Equal-Area Bars (visually zoomed non-linear x on hotspot [0..95] + break + [95..10000]) -->
+  <!-- Bucket 1: [0, 30] narrow & tall -->
+  <rect x="560" y="156" width="60" height="162" rx="3" fill="#bbf7d0" stroke="#16a34a" stroke-width="1.8"/>
+  <!-- Shaded query [0, 25] = 25/30 = 50px -->
+  <rect x="560" y="156" width="50" height="162" fill="url(#diag-green)"/>
+  <text x="590" y="150" text-anchor="middle" class="mono small" fill="#15803d">25k</text>
+  <text x="590" y="334" text-anchor="middle" class="mono box-title" fill="#15803d">[0,30]</text>
+
+  <!-- Bucket 2: [30, 62] -->
+  <rect x="624" y="166" width="64" height="152" rx="3" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+  <text x="656" y="160" text-anchor="middle" class="mono small" fill="#15803d">25k</text>
+  <text x="656" y="334" text-anchor="middle" class="mono small">[30,62]</text>
+
+  <!-- Bucket 3: [62, 95] -->
+  <rect x="692" y="170" width="66" height="148" rx="3" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+  <text x="725" y="164" text-anchor="middle" class="mono small" fill="#15803d">25k</text>
+  <text x="725" y="334" text-anchor="middle" class="mono small">[62,95]</text>
+
+  <!-- Bucket 4: [95, 10000] wide & flat long tail -->
+  <rect x="762" y="294" width="134" height="24" rx="3" fill="#d1fae5" stroke="#059669" stroke-width="1.5"/>
+  <text x="829" y="286" text-anchor="middle" class="mono small" fill="#047857">25k (极宽长尾桶)</text>
+  <text x="829" y="334" text-anchor="middle" class="mono small">[95, 10000元]</text>
+
+  <!-- Annotation inside Right Plot -->
+  <rect x="764" y="178" width="136" height="86" rx="6" fill="#f0fdf4" stroke="#86efac"/>
+  <text x="772" y="196" class="font box-title" fill="#15803d">高分辨率全给热点！</text>
+  <text x="772" y="215" class="font small">• 前 3 个桶密集覆盖</text>
+  <text x="772" y="231" class="font small">  0～95 元热点区间</text>
+  <text x="772" y="247" class="font small">• 绿纹 [0,25] 精准落</text>
+  <text x="772" y="261" class="font small">  在桶 1 的 83.3% 处</text>
+
+  <!-- Right Callout -->
+  <rect x="510" y="366" width="406" height="46" rx="7" fill="#dcfce7" stroke="#059669"/>
+  <text x="713" y="385" text-anchor="middle" class="mono box-title" fill="#065f46">线性插值估算：(25 / 30) × 25,000 = 20,833 行</text>
+  <text x="713" y="403" text-anchor="middle" class="font small" fill="#047857">✓ 与真实 20,000 行相比误差不到 5%！单桶最大误差恒受控于 1/B</text>
+
+  <!-- ==================== BOTTOM SUMMARY BAR ==================== -->
+  <rect x="24" y="440" width="912" height="82" rx="10" fill="#f8fafc" stroke="#cbd5e1"/>
+  <text x="40" y="464" class="font sec-title">工程数学本质：为什么主流数据库（PostgreSQL / MySQL 8 / StarRocks / Doris）清一色采用等深直方图？</text>
+  <text x="40" y="486" class="font small">• 若用 B 个等深桶，无论底层数据怎么偏斜，落入任意单个边界桶的估算绝对误差永远不会超过总行数的 1 / B（如 B = 100 桶时，单边界最坏误差 ≤ 1%）。</text>
+  <text x="40" y="506" class="font small">• 配合 MCV 先把占比超标的超级高频单值剥离，等深直方图在剩余区间里就能以仅数 KB 元数据稳稳刻画任意长尾分布。</text>
+</svg>

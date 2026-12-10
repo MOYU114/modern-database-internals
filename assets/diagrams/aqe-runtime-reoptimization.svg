@@ -1,0 +1,143 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 520" width="960" height="520">
+  <defs>
+    <style>
+      .font { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif; }
+      .mono { font-family: "SFMono-Regular", Menlo, Monaco, Consolas, monospace; }
+      .title { font-size: 18px; font-weight: 700; fill: #0f172a; }
+      .subtitle { font-size: 12.5px; fill: #475569; }
+      .sec-title { font-size: 14px; font-weight: 700; fill: #0f172a; }
+      .tag { font-size: 11px; font-weight: 700; fill: #ffffff; }
+      .box-title { font-size: 12px; font-weight: 700; fill: #0f172a; }
+      .small { font-size: 11px; fill: #334155; }
+      .muted { font-size: 10.5px; fill: #64748b; }
+    </style>
+    <marker id="arr-b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arr-g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669"/>
+    </marker>
+    <marker id="arr-a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#d97706"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="960" height="520" rx="14" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+  <text x="28" y="34" class="font title">自适应查询执行（AQE）：在 Shuffle 边界拿到“真实路况”后实时改道</text>
+  <text x="28" y="54" class="font subtitle">与其赌编译期静态估算不错，不如在每个物化屏障（Stage Barrier）读取真实字节与行数，动态触发三大自救改写</text>
+
+  <!-- ==================== TOP: FEEDBACK LOOP ==================== -->
+  <rect x="24" y="72" width="912" height="122" rx="10" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.4"/>
+  <rect x="38" y="84" width="154" height="22" rx="5" fill="#2563eb"/>
+  <text x="115" y="99" text-anchor="middle" class="font tag">AQE 运行时闭环引擎</text>
+  <text x="204" y="100" class="font sec-title">边执行、边观测真实基数、边重优化剩余未执行子树</text>
+
+  <g transform="translate(38, 118)">
+    <rect x="0" y="0" width="176" height="60" rx="7" fill="#ffffff" stroke="#3b82f6" stroke-width="1.4"/>
+    <text x="88" y="23" text-anchor="middle" class="font box-title" fill="#1d4ed8">1. 执行上游 Stage</text>
+    <text x="88" y="43" text-anchor="middle" class="font small">Scan + Filter 写 Shuffle</text>
+
+    <line x1="176" y1="30" x2="210" y2="30" stroke="#2563eb" stroke-width="1.8" marker-end="url(#arr-b)"/>
+
+    <rect x="214" y="0" width="210" height="60" rx="7" fill="#fef3c7" stroke="#d97706" stroke-width="1.8"/>
+    <text x="319" y="23" text-anchor="middle" class="font box-title" fill="#b45309">2. 物化屏障采集实测统计</text>
+    <text x="319" y="43" text-anchor="middle" class="mono small" fill="#92400e">真实大小: 8 MB (非预估 5 GB!)</text>
+
+    <line x1="424" y1="30" x2="458" y2="30" stroke="#d97706" stroke-width="1.8" marker-end="url(#arr-a)"/>
+
+    <rect x="462" y="0" width="204" height="60" rx="7" fill="#dcfce7" stroke="#059669" stroke-width="1.6"/>
+    <text x="564" y="23" text-anchor="middle" class="font box-title" fill="#047857">3. 实时重跑 CBO 改计划</text>
+    <text x="564" y="43" text-anchor="middle" class="font small">只重规划下游未启动算子</text>
+
+    <line x1="666" y1="30" x2="700" y2="30" stroke="#059669" stroke-width="1.8" marker-end="url(#arr-g)"/>
+
+    <rect x="704" y="0" width="180" height="60" rx="7" fill="#d1fae5" stroke="#059669" stroke-width="1.6"/>
+    <text x="794" y="23" text-anchor="middle" class="font box-title" fill="#065f46">4. 零重算无缝接力</text>
+    <text x="794" y="43" text-anchor="middle" class="font small">复用已产出 Shuffle 数据</text>
+  </g>
+
+  <!-- ==================== BOTTOM: 3 AQE SUPERPOWERS ==================== -->
+  <!-- Card 1: Dynamic Join Switch -->
+  <rect x="24" y="212" width="292" height="288" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.4"/>
+  <rect x="38" y="224" width="150" height="22" rx="5" fill="#059669"/>
+  <text x="113" y="239" text-anchor="middle" class="font tag">招式 1 · 动态切换 Join</text>
+  <text x="38" y="268" class="font box-title">SortMerge / Shuffle ↔ Broadcast</text>
+
+  <rect x="38" y="280" width="264" height="68" rx="7" fill="#fee2e2" stroke="#f87171"/>
+  <text x="50" y="299" class="font box-title" fill="#b91c1c">静态原计划（误估偏大）</text>
+  <text x="50" y="318" class="font small">误以为维表过滤后有 5 GB</text>
+  <text x="50" y="335" class="font small">→ 选重型双表 Hash Shuffle Join</text>
+
+  <line x1="170" y1="348" x2="170" y2="372" stroke="#059669" stroke-width="2" marker-end="url(#arr-g)"/>
+  <text x="180" y="365" class="font small" fill="#047857">实测仅 8 MB！</text>
+
+  <rect x="38" y="376" width="264" height="72" rx="7" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+  <text x="50" y="395" class="font box-title" fill="#15803d">AQE 运行时秒切</text>
+  <text x="50" y="414" class="font small">就地改道 Broadcast Hash Join</text>
+  <text x="50" y="432" class="font small">反向亦然：实测爆表立刻翻转 Build 端！</text>
+  <text x="170" y="480" text-anchor="middle" class="font small" fill="#047857">省去数百 GB 事实表网络 Shuffle</text>
+
+  <!-- Card 2: Coalesce Partitions -->
+  <rect x="334" y="212" width="292" height="288" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.4"/>
+  <rect x="348" y="224" width="150" height="22" rx="5" fill="#2563eb"/>
+  <text x="423" y="239" text-anchor="middle" class="font tag">招式 2 · 合并碎分区</text>
+  <text x="348" y="268" class="font box-title">Coalescing Post-Shuffle Partitions</text>
+
+  <rect x="348" y="280" width="264" height="68" rx="7" fill="#eff6ff" stroke="#93c5fd"/>
+  <text x="360" y="299" class="font box-title" fill="#1d4ed8">固定 200 分区下的“小碎块灾难”</text>
+  <g transform="translate(360, 310)">
+    <rect x="0" y="0" width="24" height="26" rx="3" fill="#bfdbfe" stroke="#3b82f6"/>
+    <text x="12" y="17" text-anchor="middle" class="mono muted">2M</text>
+    <rect x="30" y="0" width="24" height="26" rx="3" fill="#bfdbfe" stroke="#3b82f6"/>
+    <text x="42" y="17" text-anchor="middle" class="mono muted">1M</text>
+    <rect x="60" y="0" width="24" height="26" rx="3" fill="#bfdbfe" stroke="#3b82f6"/>
+    <text x="72" y="17" text-anchor="middle" class="mono muted">3M</text>
+    <rect x="90" y="0" width="24" height="26" rx="3" fill="#bfdbfe" stroke="#3b82f6"/>
+    <text x="102" y="17" text-anchor="middle" class="mono muted">1M</text>
+    <text x="148" y="17" class="font muted">... 共 200 个碎 Task</text>
+  </g>
+
+  <line x1="480" y1="348" x2="480" y2="372" stroke="#2563eb" stroke-width="2" marker-end="url(#arr-b)"/>
+  <text x="490" y="365" class="font small" fill="#1d4ed8">按 64MB 目标拼装</text>
+
+  <rect x="348" y="376" width="264" height="72" rx="7" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="360" y="395" class="font box-title" fill="#1d4ed8">AQE 自动合并成 4 个饱满分区</text>
+  <g transform="translate(360, 406)">
+    <rect x="0" y="0" width="56" height="28" rx="4" fill="#2563eb"/>
+    <text x="28" y="18" text-anchor="middle" class="mono tag">64 MB</text>
+    <rect x="62" y="0" width="56" height="28" rx="4" fill="#2563eb"/>
+    <text x="90" y="18" text-anchor="middle" class="mono tag">62 MB</text>
+    <rect x="124" y="0" width="56" height="28" rx="4" fill="#2563eb"/>
+    <text x="152" y="18" text-anchor="middle" class="mono tag">65 MB</text>
+    <rect x="186" y="0" width="54" height="28" rx="4" fill="#2563eb"/>
+    <text x="213" y="18" text-anchor="middle" class="mono tag">58 MB</text>
+  </g>
+  <text x="480" y="480" text-anchor="middle" class="font small" fill="#1e40af">消灭调度风暴与海量随机小网络包</text>
+
+  <!-- Card 3: Skew Join Split -->
+  <rect x="644" y="212" width="292" height="288" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.4"/>
+  <rect x="658" y="224" width="150" height="22" rx="5" fill="#7c3aed"/>
+  <text x="733" y="239" text-anchor="middle" class="font tag">招式 3 · 拆分倾斜热点</text>
+  <text x="658" y="268" class="font box-title">Dynamic Skew Join Splitting</text>
+
+  <rect x="658" y="280" width="264" height="68" rx="7" fill="#fef2f2" stroke="#f87171"/>
+  <text x="670" y="299" class="font box-title" fill="#b91c1c">99% 核早跑完，1 个核卡死半小时</text>
+  <g transform="translate(670, 310)">
+    <rect x="0" y="0" width="144" height="26" rx="4" fill="#dc2626"/>
+    <text x="72" y="17" text-anchor="middle" class="mono tag">P0 倾斜: 10 GB!</text>
+    <rect x="152" y="6" width="28" height="20" rx="3" fill="#e2e8f0" stroke="#94a3b8"/>
+    <text x="166" y="20" text-anchor="middle" class="mono muted">50M</text>
+    <rect x="186" y="6" width="28" height="20" rx="3" fill="#e2e8f0" stroke="#94a3b8"/>
+    <text x="200" y="20" text-anchor="middle" class="mono muted">48M</text>
+    <rect x="220" y="6" width="24" height="20" rx="3" fill="#e2e8f0" stroke="#94a3b8"/>
+  </g>
+
+  <line x1="790" y1="348" x2="790" y2="372" stroke="#7c3aed" stroke-width="2" marker-end="url(#arr-a)"/>
+  <text x="800" y="365" class="font small" fill="#6b21a8">超过中位数 5x 触发拆切</text>
+
+  <rect x="658" y="376" width="264" height="72" rx="7" fill="#f3e8ff" stroke="#7c3aed" stroke-width="1.5"/>
+  <text x="670" y="395" class="font box-title" fill="#6b21a8">把 10 GB 热点切 5 份并行处理</text>
+  <text x="670" y="414" class="font small">• 左表 P0 切为 5 × 2 GB 子任务</text>
+  <text x="670" y="432" class="font small">• 对侧对应分区复制 5 份同步 Join</text>
+  <text x="790" y="480" text-anchor="middle" class="font small" fill="#5b21b6">彻底根治 99% 卡死的长尾倾斜（Spark / Doris）</text>
+</svg>

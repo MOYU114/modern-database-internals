@@ -1,0 +1,157 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540">
+  <defs>
+    <style>
+      .font { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif; }
+      .mono { font-family: "SFMono-Regular", Menlo, Monaco, Consolas, monospace; }
+      .title { font-size: 18px; font-weight: 700; fill: #0f172a; }
+      .subtitle { font-size: 12.5px; fill: #475569; }
+      .sec-title { font-size: 14px; font-weight: 700; fill: #0f172a; }
+      .tag { font-size: 11px; font-weight: 700; fill: #ffffff; }
+      .box-title { font-size: 12px; font-weight: 700; fill: #0f172a; }
+      .small { font-size: 11px; fill: #334155; }
+      .muted { font-size: 10.5px; fill: #64748b; }
+    </style>
+    <marker id="arr-b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arr-p" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#7c3aed"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="960" height="540" rx="14" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+  <text x="28" y="34" class="font title">IVF-PQ 几何双加速：IVF 空间 Voronoi 裁剪 + PQ 子空间码本 96 倍压缩</text>
+  <text x="28" y="54" class="font subtitle">IVF 负责“少看几百万个候选桶”（缩搜索空间），PQ 负责“把每条 6 KB 向量压成 64 B 短码并查表算距离”（缩内存与计算）</text>
+
+  <!-- ==================== LEFT: IVF VORONOI ==================== -->
+  <rect x="24" y="72" width="446" height="448" rx="10" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.4"/>
+  <rect x="38" y="84" width="164" height="22" rx="5" fill="#2563eb"/>
+  <text x="120" y="99" text-anchor="middle" class="font tag">IVF · Voronoi 空间划分</text>
+  <text x="212" y="100" class="font sec-title">nlist = 6 簇，仅探 nprobe = 2</text>
+
+  <!-- 2D Voronoi Canvas -->
+  <rect x="42" y="118" width="410" height="296" rx="8" fill="#ffffff" stroke="#bfdbfe" stroke-width="1.4"/>
+
+  <!-- Voronoi Polygons (6 regions inside [42..452, 118..414]) -->
+  <!-- Cell 1 (Top Left - Skipped) -->
+  <polygon points="42,118 220,118 195,248 42,260" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+  <!-- Cell 2 (Top Right - PROBED!) -->
+  <polygon points="220,118 452,118 452,246 318,266 195,248" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+  <!-- Cell 3 (Mid Left - Skipped) -->
+  <polygon points="42,260 195,248 214,344 42,360" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+  <!-- Cell 4 (Center/Bottom Right - PROBED!) -->
+  <polygon points="195,248 318,266 360,414 214,344" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+  <!-- Cell 5 (Far Right Bottom - Skipped) -->
+  <polygon points="318,266 452,246 452,414 360,414" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+  <!-- Cell 6 (Bottom Left - Skipped) -->
+  <polygon points="42,360 214,344 360,414 42,414" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+
+  <!-- Scatter Dots in Skipped Cells (muted gray) -->
+  <g fill="#cbd5e1">
+    <circle cx="90" cy="160" r="3.5"/><circle cx="135" cy="148" r="3.5"/><circle cx="165" cy="200" r="3.5"/><circle cx="80" cy="220" r="3.5"/>
+    <circle cx="92" cy="298" r="3.5"/><circle cx="148" cy="316" r="3.5"/><circle cx="115" cy="382" r="3.5"/><circle cx="188" cy="388" r="3.5"/>
+    <circle cx="408" cy="310" r="3.5"/><circle cx="424" cy="368" r="3.5"/><circle cx="385" cy="356" r="3.5"/>
+  </g>
+  <!-- Scatter Dots in Probed Cells (blue) -->
+  <g fill="#3b82f6">
+    <circle cx="268" cy="155" r="4"/><circle cx="320" cy="184" r="4"/><circle cx="382" cy="164" r="4"/>
+    <circle cx="348" cy="228" r="4"/><circle cx="242" cy="212" r="4"/>
+    <circle cx="236" cy="290" r="4"/><circle cx="288" cy="312" r="4"/><circle cx="262" cy="342" r="4"/>
+    <circle cx="318" cy="358" r="4"/>
+  </g>
+
+  <!-- Centroids C1..C6 -->
+  <circle cx="122" cy="186" r="8" fill="#94a3b8"/><text x="122" y="190" text-anchor="middle" class="mono tag">C1</text>
+  <circle cx="318" cy="196" r="9" fill="#2563eb"/><text x="318" y="200" text-anchor="middle" class="mono tag">C2</text>
+  <circle cx="126" cy="306" r="8" fill="#94a3b8"/><text x="126" y="310" text-anchor="middle" class="mono tag">C3</text>
+  <circle cx="272" cy="318" r="9" fill="#2563eb"/><text x="272" y="322" text-anchor="middle" class="mono tag">C4</text>
+  <circle cx="404" cy="332" r="8" fill="#94a3b8"/><text x="404" y="336" text-anchor="middle" class="mono tag">C5</text>
+  <circle cx="152" cy="386" r="8" fill="#94a3b8"/><text x="152" y="390" text-anchor="middle" class="mono tag">C6</text>
+
+  <!-- Query Point q near boundary of C2 & C4 -->
+  <circle cx="278" cy="252" r="34" fill="none" stroke="#f59e0b" stroke-width="1.8" stroke-dasharray="4 3"/>
+  <polygon points="278,240 282,249 292,249 284,255 287,264 278,258 269,264 272,255 264,249 274,249" fill="#f59e0b" stroke="#b45309" stroke-width="1.2"/>
+  <text x="318" y="254" class="font box-title" fill="#b45309">Query q</text>
+
+  <!-- Cell Labels -->
+  <text x="64" y="140" class="font muted">跳过 (0 IO)</text>
+  <text x="372" y="140" class="font small" fill="#1d4ed8">✓ 探测桶 2</text>
+  <text x="234" y="378" class="font small" fill="#1d4ed8">✓ 探测桶 4</text>
+
+  <!-- Left Bottom Note -->
+  <rect x="42" y="426" width="410" height="82" rx="7" fill="#ffffff" stroke="#93c5fd"/>
+  <text x="54" y="446" class="font box-title" fill="#1d4ed8">为什么必须探多个桶（nprobe &gt; 1）？</text>
+  <text x="54" y="466" class="font small">如图所示：Query q 恰好落在 C2 与 C4 的边界线上！只看最近的 C2 会漏掉</text>
+  <text x="54" y="484" class="font small">紧挨着它的 C4 邻居。工程上常设 nlist ≈ 4√N、nprobe = 16～64 平衡</text>
+  <text x="54" y="500" class="font small">召回率与扫描量（100 万向量跳过 95%+ 无关倒排桶）。</text>
+
+  <!-- ==================== RIGHT: PQ COMPRESSION ==================== -->
+  <rect x="488" y="72" width="448" height="448" rx="10" fill="#faf5ff" stroke="#d8b4fe" stroke-width="1.4"/>
+  <rect x="502" y="84" width="164" height="22" rx="5" fill="#7c3aed"/>
+  <text x="584" y="99" text-anchor="middle" class="font tag">PQ · 乘积量化压缩</text>
+  <text x="676" y="100" class="font sec-title">6,144 B → 64 B（压缩 96×）</text>
+
+  <!-- Original 1536-dim Vector -->
+  <text x="504" y="132" class="font box-title" fill="#6b21a8">1. 原始 1536 维 Float32 向量（每条占 1536 × 4 B = 6,144 B）</text>
+  <g transform="translate(504, 142)">
+    <rect x="0" y="0" width="96" height="36" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.4"/>
+    <text x="48" y="16" text-anchor="middle" class="mono small">子段 1 (24d)</text>
+    <text x="48" y="30" text-anchor="middle" class="mono muted">[0.12, -0.4...]</text>
+
+    <rect x="104" y="0" width="96" height="36" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.4"/>
+    <text x="152" y="16" text-anchor="middle" class="mono small">子段 2 (24d)</text>
+    <text x="152" y="30" text-anchor="middle" class="mono muted">[-0.81, 0.3...]</text>
+
+    <rect x="208" y="0" width="96" height="36" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.4"/>
+    <text x="256" y="16" text-anchor="middle" class="mono small">子段 3 (24d)</text>
+    <text x="256" y="30" text-anchor="middle" class="mono muted">[0.55, 0.02...]</text>
+
+    <text x="318" y="22" class="mono box-title" fill="#7c3aed">...</text>
+
+    <rect x="336" y="0" width="84" height="36" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.4"/>
+    <text x="378" y="16" text-anchor="middle" class="mono small">子段 64</text>
+    <text x="378" y="30" text-anchor="middle" class="mono muted">24d</text>
+  </g>
+
+  <!-- Quantization Arrows -->
+  <line x1="552" y1="178" x2="552" y2="210" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#arr-p)"/>
+  <line x1="656" y1="178" x2="656" y2="210" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#arr-p)"/>
+  <line x1="760" y1="178" x2="760" y2="210" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#arr-p)"/>
+  <line x1="882" y1="178" x2="882" y2="210" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#arr-p)"/>
+
+  <!-- Codebooks -->
+  <text x="504" y="230" class="font box-title" fill="#6b21a8">2. 每段独立匹配 256 个聚类中心（1 Byte uint8 即可存下质心编号！）</text>
+  <g transform="translate(504, 240)">
+    <rect x="0" y="0" width="96" height="44" rx="5" fill="#ffffff" stroke="#a855f7"/>
+    <text x="48" y="18" text-anchor="middle" class="font small">码本 1 (256 项)</text>
+    <text x="48" y="36" text-anchor="middle" class="mono box-title" fill="#7c3aed">→ ID = 42</text>
+
+    <rect x="104" y="0" width="96" height="44" rx="5" fill="#ffffff" stroke="#a855f7"/>
+    <text x="152" y="18" text-anchor="middle" class="font small">码本 2 (256 项)</text>
+    <text x="152" y="36" text-anchor="middle" class="mono box-title" fill="#7c3aed">→ ID = 187</text>
+
+    <rect x="208" y="0" width="96" height="44" rx="5" fill="#ffffff" stroke="#a855f7"/>
+    <text x="256" y="18" text-anchor="middle" class="font small">码本 3 (256 项)</text>
+    <text x="256" y="36" text-anchor="middle" class="mono box-title" fill="#7c3aed">→ ID = 9</text>
+
+    <text x="318" y="26" class="mono box-title" fill="#7c3aed">...</text>
+
+    <rect x="336" y="0" width="84" height="44" rx="5" fill="#ffffff" stroke="#a855f7"/>
+    <text x="378" y="18" text-anchor="middle" class="font small">码本 64</text>
+    <text x="378" y="36" text-anchor="middle" class="mono box-title" fill="#7c3aed">→ 204</text>
+  </g>
+
+  <!-- Compact 64B PQ Code -->
+  <line x1="712" y1="286" x2="712" y2="308" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#arr-p)"/>
+  <rect x="504" y="314" width="420" height="40" rx="6" fill="#7c3aed"/>
+  <text x="714" y="339" text-anchor="middle" class="mono tag">压缩结果（仅 64 Bytes）：[ 42 | 187 | 9 | ... | 204 ]</text>
+
+  <!-- ADC Lookup + Rescore -->
+  <rect x="504" y="368" width="420" height="140" rx="8" fill="#ffffff" stroke="#c084fc" stroke-width="1.4"/>
+  <text x="518" y="390" class="font box-title" fill="#6b21a8">3. 查询期 ADC 极速查表 + 原始向量精排（Rescore）</text>
+  <text x="518" y="411" class="font small">• 预先算好 Query 各子段到 256 个质心的距离表 LUT（64 × 256）</text>
+  <text x="518" y="430" class="mono small" fill="#5b21b6">dist(q, x) ≈ LUT[1][42] + LUT[2][187] + LUT[3][9] + ...</text>
+  <text x="518" y="449" class="font small">• 64 次数组查表加法替代 1536 次浮点乘加，且可用 AVX2 4-bit 并行查表！</text>
+  <text x="518" y="468" class="font small" fill="#047857">• 召回兜底：PQ 粗排先拿 Top-(K × refine_factor)，再从磁盘回读</text>
+  <text x="518" y="486" class="font small" fill="#047857">  少量原始 Float32 向量精确重算距离，兼得低内存与高 Recall@K！</text>
+</svg>
