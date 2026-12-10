@@ -1,0 +1,180 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 520" width="960" height="520">
+  <defs>
+    <style>
+      .font { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif; }
+      .mono { font-family: "SFMono-Regular", Menlo, Monaco, Consolas, monospace; }
+      .title { font-size: 18px; font-weight: 700; fill: #0f172a; }
+      .subtitle { font-size: 12px; fill: #475569; }
+      .op-txt { font-size: 14px; font-weight: 700; fill: #0f172a; }
+      .box-title { font-size: 12.5px; font-weight: 700; fill: #0f172a; }
+      .code-txt { font-size: 12px; font-weight: 600; fill: #0f172a; }
+      .small { font-size: 11px; fill: #334155; }
+      .tag { font-size: 11px; font-weight: 700; fill: #ffffff; }
+    </style>
+    <marker id="arr-dark" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+    </marker>
+    <marker id="arr-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/>
+    </marker>
+    <marker id="arr-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="960" height="520" rx="14" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+  <text x="28" y="34" class="font title">控制流大反转：Pull 拉模式（Volcano）vs Push 推模式 + 查询编译代码融合</text>
+  <text x="28" y="54" class="font subtitle">用同色系把 SQL 子句、物理算子与融合后的机器码/伪代码一一对应：一眼看清 Push 模式为什么天然消灭 next() 回调</text>
+
+  <!-- ==================== TOP: COLOR-CODED SQL CLAUSES ==================== -->
+  <g transform="translate(24, 68)">
+    <rect x="0" y="0" width="912" height="62" rx="10" fill="#f8fafc" stroke="#cbd5e1"/>
+
+    <!-- SELECT / Print (Yellow) -->
+    <rect x="14" y="9" width="110" height="44" rx="7" fill="#fef3c7" stroke="#d97706" stroke-width="1.4"/>
+    <text x="69" y="26" text-anchor="middle" class="mono small" fill="#92400e">SELECT ...</text>
+    <text x="69" y="45" text-anchor="middle" class="font box-title" fill="#92400e">Print 输出</text>
+
+    <!-- FROM (Blue) -->
+    <rect x="134" y="9" width="154" height="44" rx="7" fill="#dbeafe" stroke="#2563eb" stroke-width="1.4"/>
+    <text x="211" y="26" text-anchor="middle" class="mono small" fill="#1e40af">FROM orders</text>
+    <text x="211" y="45" text-anchor="middle" class="font box-title" fill="#1d4ed8">SeqScan 扫描</text>
+
+    <!-- WHERE (Amber/Orange) -->
+    <rect x="298" y="9" width="196" height="44" rx="7" fill="#ffedd5" stroke="#ea580c" stroke-width="1.4"/>
+    <text x="396" y="26" text-anchor="middle" class="mono small" fill="#9a3412">WHERE status='PAID'</text>
+    <text x="396" y="45" text-anchor="middle" class="font box-title" fill="#c2410c">Filter 过滤</text>
+
+    <!-- GROUP BY (Green) -->
+    <rect x="504" y="9" width="206" height="44" rx="7" fill="#dcfce7" stroke="#16a34a" stroke-width="1.4"/>
+    <text x="607" y="26" text-anchor="middle" class="mono small" fill="#166534">GROUP BY tier / SUM</text>
+    <text x="607" y="45" text-anchor="middle" class="font box-title" fill="#15803d">HashAgg 聚合</text>
+
+    <!-- ORDER BY (Pink) -->
+    <rect x="720" y="9" width="178" height="44" rx="7" fill="#fce7f3" stroke="#db2777" stroke-width="1.4"/>
+    <text x="809" y="26" text-anchor="middle" class="mono small" fill="#9d174d">ORDER BY sum DESC</text>
+    <text x="809" y="45" text-anchor="middle" class="font box-title" fill="#be185d">Sort 排序</text>
+  </g>
+
+  <!-- ==================== LEFT PANEL: PULL (VOLCANO) ==================== -->
+  <rect x="24" y="146" width="370" height="354" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <rect x="38" y="158" width="176" height="22" rx="5" fill="#dc2626"/>
+  <text x="126" y="173" text-anchor="middle" class="font tag">Before · Pull 拉模式 (Volcano)</text>
+
+  <!-- Operator Stack Left (x=114..242, center=178) -->
+  <rect x="114" y="194" width="128" height="38" rx="8" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+  <text x="178" y="218" text-anchor="middle" class="font op-txt">Print</text>
+
+  <rect x="114" y="254" width="128" height="38" rx="8" fill="#fce7f3" stroke="#db2777" stroke-width="1.5"/>
+  <text x="178" y="278" text-anchor="middle" class="font op-txt">Sort</text>
+
+  <rect x="114" y="314" width="128" height="38" rx="8" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+  <text x="178" y="338" text-anchor="middle" class="font op-txt">HashAgg</text>
+
+  <rect x="114" y="374" width="128" height="38" rx="8" fill="#ffedd5" stroke="#ea580c" stroke-width="1.5"/>
+  <text x="178" y="398" text-anchor="middle" class="font op-txt">Filter</text>
+
+  <rect x="114" y="434" width="128" height="38" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="178" y="458" text-anchor="middle" class="font op-txt">SeqScan</text>
+
+  <!-- Table arrow on right of SeqScan -->
+  <line x1="242" y1="453" x2="290" y2="453" stroke="#475569" stroke-width="1.8" marker-end="url(#arr-dark)"/>
+  <text x="298" y="458" class="mono box-title">orders</text>
+
+  <!-- Curved next() arrows DOWN on left -->
+  <path d="M 114 213 C 74 213, 74 273, 110 273" fill="none" stroke="#dc2626" stroke-width="1.8" marker-end="url(#arr-red)"/>
+  <text x="44" y="246" class="mono small" fill="#b91c1c">next()</text>
+
+  <path d="M 114 273 C 74 273, 74 333, 110 333" fill="none" stroke="#dc2626" stroke-width="1.8" marker-end="url(#arr-red)"/>
+  <text x="44" y="306" class="mono small" fill="#b91c1c">next()</text>
+
+  <path d="M 114 333 C 74 333, 74 393, 110 393" fill="none" stroke="#dc2626" stroke-width="1.8" marker-end="url(#arr-red)"/>
+  <text x="44" y="366" class="mono small" fill="#b91c1c">next()</text>
+
+  <path d="M 114 393 C 74 393, 74 453, 110 453" fill="none" stroke="#dc2626" stroke-width="1.8" marker-end="url(#arr-red)"/>
+  <text x="44" y="426" class="mono small" fill="#b91c1c">next()</text>
+
+  <!-- Straight UP tuple arrows -->
+  <line x1="178" y1="434" x2="178" y2="416" stroke="#475569" stroke-width="1.8" marker-end="url(#arr-dark)"/>
+  <text x="188" y="428" class="mono small">tuple</text>
+
+  <line x1="178" y1="374" x2="178" y2="356" stroke="#475569" stroke-width="1.8" marker-end="url(#arr-dark)"/>
+  <text x="188" y="368" class="mono small">tuple</text>
+
+  <line x1="178" y1="314" x2="178" y2="296" stroke="#475569" stroke-width="1.8" marker-end="url(#arr-dark)"/>
+  <text x="188" y="308" class="mono small">tuple</text>
+
+  <line x1="178" y1="254" x2="178" y2="236" stroke="#475569" stroke-width="1.8" marker-end="url(#arr-dark)"/>
+  <text x="188" y="248" class="mono small">tuple</text>
+
+  <!-- Side Annotation Left -->
+  <text x="260" y="294" class="font box-title" fill="#b91c1c">控制流 ↓ 与</text>
+  <text x="260" y="314" class="font box-title" fill="#b91c1c">数据流 ↑ 相反</text>
+  <text x="260" y="338" class="font small">每行都要反复跨</text>
+  <text x="260" y="355" class="font small">5 层虚函数调用</text>
+
+  <!-- ==================== RIGHT PANEL: PUSH + COMPILED LOOP ==================== -->
+  <rect x="412" y="146" width="524" height="354" rx="10" fill="#ffffff" stroke="#34d399" stroke-width="1.8"/>
+  <rect x="426" y="158" width="230" height="22" rx="5" fill="#059669"/>
+  <text x="541" y="173" text-anchor="middle" class="font tag">After · Push 推模式 + 查询编译融合</text>
+
+  <!-- Push Operator Stack (Top to Bottom: SeqScan -> Filter -> HashAgg -> Sort -> Print) -->
+  <rect x="434" y="194" width="120" height="38" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="494" y="218" text-anchor="middle" class="font op-txt">SeqScan</text>
+
+  <line x1="494" y1="232" x2="494" y2="250" stroke="#059669" stroke-width="2" marker-end="url(#arr-green)"/>
+  <text x="504" y="246" class="mono small" fill="#047857">push</text>
+
+  <rect x="434" y="254" width="120" height="38" rx="8" fill="#ffedd5" stroke="#ea580c" stroke-width="1.5"/>
+  <text x="494" y="278" text-anchor="middle" class="font op-txt">Filter</text>
+
+  <line x1="494" y1="292" x2="494" y2="310" stroke="#059669" stroke-width="2" marker-end="url(#arr-green)"/>
+  <text x="504" y="306" class="mono small" fill="#047857">push</text>
+
+  <rect x="434" y="314" width="120" height="38" rx="8" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+  <text x="494" y="338" text-anchor="middle" class="font op-txt">HashAgg</text>
+
+  <line x1="494" y1="352" x2="494" y2="370" stroke="#059669" stroke-width="2" marker-end="url(#arr-green)"/>
+  <text x="504" y="366" class="mono small" fill="#047857">breaker</text>
+
+  <rect x="434" y="374" width="120" height="38" rx="8" fill="#fce7f3" stroke="#db2777" stroke-width="1.5"/>
+  <text x="494" y="398" text-anchor="middle" class="font op-txt">Sort</text>
+
+  <line x1="494" y1="412" x2="494" y2="430" stroke="#059669" stroke-width="2" marker-end="url(#arr-green)"/>
+  <text x="504" y="426" class="mono small" fill="#047857">breaker</text>
+
+  <rect x="434" y="434" width="120" height="38" rx="8" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+  <text x="494" y="458" text-anchor="middle" class="font op-txt">Print</text>
+
+  <!-- Big Block Arrow to Color-Banded Compiled Code -->
+  <polygon points="568,324 598,324 598,314 614,334 598,354 598,344 568,344" fill="#dbeafe" stroke="#2563eb" stroke-width="1.4"/>
+
+  <!-- Color-Banded Fused Code Box (x=624..920) -->
+  <rect x="624" y="202" width="296" height="232" rx="8" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.3"/>
+  <text x="636" y="224" class="font box-title" fill="#047857">编译融合后的单循环代码（零 next() 调用！）</text>
+
+  <!-- Pipeline 1: Scan + Filter + HashAgg -->
+  <rect x="634" y="236" width="276" height="26" rx="4" fill="#dbeafe"/>
+  <text x="644" y="253" class="mono code-txt">for row ← orders:</text>
+
+  <rect x="634" y="264" width="276" height="26" rx="4" fill="#ffedd5"/>
+  <text x="656" y="281" class="mono code-txt">if (row.status == 'PAID'):</text>
+
+  <rect x="634" y="292" width="276" height="26" rx="4" fill="#dcfce7"/>
+  <text x="668" y="309" class="mono code-txt">ht[row.tier] += row.amount</text>
+
+  <!-- Pipeline 2: HashAgg -> Sort -->
+  <rect x="634" y="328" width="276" height="26" rx="4" fill="#dcfce7"/>
+  <text x="644" y="345" class="mono code-txt">for entry ← ht:</text>
+
+  <rect x="634" y="356" width="276" height="26" rx="4" fill="#fce7f3"/>
+  <text x="656" y="373" class="mono code-txt">sort_buf.put(entry)</text>
+
+  <!-- Pipeline 3: Sort -> Print -->
+  <rect x="634" y="392" width="276" height="26" rx="4" fill="#fef3c7"/>
+  <text x="644" y="409" class="mono code-txt">for out ← sort_buf: print(out)</text>
+
+  <!-- Right Bottom Takeaway -->
+  <text x="772" y="458" text-anchor="middle" class="font box-title" fill="#047857">控制流与数据流完全同向（自底向上直推）</text>
+  <text x="772" y="478" text-anchor="middle" class="font small">每个 Pipeline Breaker 自然切开循环，块内全程留在 CPU 寄存器！</text>
+</svg>

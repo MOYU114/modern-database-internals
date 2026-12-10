@@ -1,120 +1,184 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 520" width="960" height="520">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" width="960" height="560">
   <defs>
     <style>
       .font { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif; }
       .mono { font-family: "SFMono-Regular", Menlo, Monaco, Consolas, monospace; }
       .title { font-size: 18px; font-weight: 700; fill: #0f172a; }
-      .subtitle { font-size: 12.5px; fill: #475569; }
+      .subtitle { font-size: 12px; fill: #475569; }
       .col-title { font-size: 14px; font-weight: 700; fill: #0f172a; }
+      .op-txt { font-size: 13.5px; font-weight: 700; fill: #0f172a; }
       .box-title { font-size: 12px; font-weight: 700; fill: #0f172a; }
       .small { font-size: 11px; fill: #334155; }
-      .badge { font-size: 11px; font-weight: 700; fill: #ffffff; }
+      .muted { font-size: 10.5px; fill: #64748b; }
+      .tag { font-size: 11px; font-weight: 700; fill: #ffffff; }
     </style>
-    <marker id="arr-r" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+    <marker id="arr-dark" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+    </marker>
+    <marker id="arr-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
       <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/>
     </marker>
-    <marker id="arr-a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+    <marker id="arr-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
       <path d="M 0 1 L 10 5 L 0 9 z" fill="#d97706"/>
     </marker>
-    <marker id="arr-g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+    <marker id="arr-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
       <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669"/>
     </marker>
   </defs>
 
-  <rect x="0" y="0" width="960" height="520" rx="14" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+  <rect x="0" y="0" width="960" height="560" rx="14" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
   <text x="28" y="34" class="font title">三大查询执行模型直观对比：火山模型 vs 全量物化 vs 向量化批处理</text>
-  <text x="28" y="54" class="font subtitle">处理 1 亿行 orders 表（Scan → Filter → HashAgg）：在“调用开销”与“CPU 缓存驻留”之间找到最优平衡点</text>
+  <text x="28" y="54" class="font subtitle">按同色系对应 SQL 子句与算子，一眼看清“控制流如何拉取”以及“算子间每次传递 1 行、全表还是 1 批（DataChunk）”</text>
 
-  <!-- ==================== COLUMN 1: VOLCANO ==================== -->
-  <rect x="24" y="74" width="292" height="422" rx="10" fill="#fef2f2" stroke="#fca5a5" stroke-width="1.4"/>
-  <rect x="38" y="88" width="112" height="22" rx="5" fill="#dc2626"/>
-  <text x="94" y="103" text-anchor="middle" class="font badge">Tuple-at-a-Time</text>
-  <text x="38" y="130" class="font col-title">1. 火山模型（Volcano）</text>
-  <text x="38" y="148" class="font small">PG / MySQL 传统骨架：每次只传 1 行</text>
+  <!-- ==================== TOP: COLOR-CODED SQL ==================== -->
+  <rect x="24" y="68" width="912" height="46" rx="8" fill="#f8fafc" stroke="#cbd5e1"/>
+  <g transform="translate(40, 77)">
+    <rect x="0" y="0" width="84" height="28" rx="6" fill="#fef3c7" stroke="#d97706"/>
+    <text x="42" y="18" text-anchor="middle" class="mono box-title" fill="#92400e">SELECT →</text>
 
-  <rect x="64" y="168" width="212" height="44" rx="7" fill="#ffffff" stroke="#ef4444" stroke-width="1.4"/>
-  <text x="170" y="187" text-anchor="middle" class="font box-title">HashAgg.next()</text>
-  <text x="170" y="203" text-anchor="middle" class="font small">每次拉 1 行更新哈希表</text>
+    <rect x="92" y="0" width="234" height="28" rx="6" fill="#dcfce7" stroke="#16a34a"/>
+    <text x="209" y="18" text-anchor="middle" class="mono box-title" fill="#15803d">user_tier, SUM(amount)</text>
 
-  <line x1="170" y1="212" x2="170" y2="254" stroke="#dc2626" stroke-width="1.8" marker-end="url(#arr-r)"/>
-  <text x="180" y="238" class="font small" fill="#b91c1c">虚函数调用 × 1 亿次</text>
+    <rect x="334" y="0" width="128" height="28" rx="6" fill="#dbeafe" stroke="#2563eb"/>
+    <text x="398" y="18" text-anchor="middle" class="mono box-title" fill="#1d4ed8">FROM orders</text>
 
-  <rect x="64" y="258" width="212" height="44" rx="7" fill="#ffffff" stroke="#ef4444" stroke-width="1.4"/>
-  <text x="170" y="277" text-anchor="middle" class="font box-title">Filter.next()</text>
-  <text x="170" y="293" text-anchor="middle" class="font small">逐行 if 判断（分支误预测重）</text>
+    <rect x="470" y="0" width="188" height="28" rx="6" fill="#ffedd5" stroke="#ea580c"/>
+    <text x="564" y="18" text-anchor="middle" class="mono box-title" fill="#c2410c">WHERE status='PAID'</text>
 
-  <line x1="170" y1="302" x2="170" y2="344" stroke="#dc2626" stroke-width="1.8" marker-end="url(#arr-r)"/>
-  <text x="180" y="328" class="font small" fill="#b91c1c">虚函数调用 × 1 亿次</text>
+    <rect x="666" y="0" width="214" height="28" rx="6" fill="#dcfce7" stroke="#16a34a"/>
+    <text x="773" y="18" text-anchor="middle" class="mono box-title" fill="#15803d">GROUP BY user_tier;</text>
+  </g>
 
-  <rect x="64" y="348" width="212" height="44" rx="7" fill="#ffffff" stroke="#ef4444" stroke-width="1.4"/>
-  <text x="170" y="367" text-anchor="middle" class="font box-title">TableScan.next()</text>
-  <text x="170" y="383" text-anchor="middle" class="font small">每次吐出 1 个 Tuple 对象</text>
+  <!-- ==================== COL 1: VOLCANO (PULL 1 TUPLE) ==================== -->
+  <rect x="24" y="128" width="292" height="412" rx="10" fill="#ffffff" stroke="#fca5a5" stroke-width="1.5"/>
+  <rect x="38" y="140" width="126" height="22" rx="5" fill="#dc2626"/>
+  <text x="101" y="155" text-anchor="middle" class="font tag">1. 火山模型 Volcano</text>
+  <text x="172" y="156" class="font small" fill="#b91c1c">逐行 Pull（1 行/次）</text>
 
-  <rect x="38" y="408" width="264" height="74" rx="7" fill="#ffffff" stroke="#fecaca"/>
-  <text x="50" y="427" class="font box-title" fill="#b91c1c">瓶颈账本（1 亿行）：</text>
-  <text x="50" y="445" class="font small">• 跨算子调用：约 3 亿次虚函数分发</text>
-  <text x="50" y="461" class="font small">• 优点：流式省内存，支持 LIMIT 早停</text>
-  <text x="50" y="476" class="font small">• 痛点：难以内联与 SIMD 向量化</text>
+  <!-- Operator Stack Col 1 (x=122..256, center=189) -->
+  <!-- Print -->
+  <rect x="122" y="178" width="134" height="38" rx="8" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+  <text x="189" y="202" text-anchor="middle" class="font op-txt">Print</text>
 
-  <!-- ==================== COLUMN 2: MATERIALIZATION ==================== -->
-  <rect x="334" y="74" width="292" height="422" rx="10" fill="#fffbeb" stroke="#fcd34d" stroke-width="1.4"/>
-  <rect x="348" y="88" width="130" height="22" rx="5" fill="#d97706"/>
-  <text x="413" y="103" text-anchor="middle" class="font badge">Operator-at-a-Time</text>
-  <text x="348" y="130" class="font col-title">2. 全量物化模型（Materialization）</text>
-  <text x="348" y="148" class="font small">早期 MonetDB：一口气算完整张表</text>
+  <!-- HashAgg -->
+  <rect x="122" y="246" width="134" height="38" rx="8" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+  <text x="189" y="270" text-anchor="middle" class="font op-txt">HashAgg</text>
 
-  <rect x="374" y="168" width="212" height="44" rx="7" fill="#ffffff" stroke="#f59e0b" stroke-width="1.4"/>
-  <text x="480" y="187" text-anchor="middle" class="font box-title">TableScan（调 1 次）</text>
-  <text x="480" y="203" text-anchor="middle" class="font small">读出全部 1 亿行列数组</text>
+  <!-- Filter -->
+  <rect x="122" y="314" width="134" height="38" rx="8" fill="#ffedd5" stroke="#ea580c" stroke-width="1.5"/>
+  <text x="189" y="338" text-anchor="middle" class="font op-txt">Filter</text>
 
-  <line x1="480" y1="212" x2="480" y2="246" stroke="#d97706" stroke-width="1.8" marker-end="url(#arr-a)"/>
-  <rect x="364" y="248" width="232" height="32" rx="5" fill="#fef3c7" stroke="#d97706" stroke-dasharray="4 3"/>
-  <text x="480" y="268" text-anchor="middle" class="font small" fill="#92400e">巨型中间表写入主存 DRAM (360 MB+)</text>
-  <line x1="480" y1="280" x2="480" y2="306" stroke="#d97706" stroke-width="1.8" marker-end="url(#arr-a)"/>
+  <!-- TableScan -->
+  <rect x="122" y="382" width="134" height="38" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="189" y="406" text-anchor="middle" class="font op-txt">TableScan</text>
 
-  <rect x="374" y="308" width="212" height="36" rx="7" fill="#ffffff" stroke="#f59e0b" stroke-width="1.4"/>
-  <text x="480" y="330" text-anchor="middle" class="font box-title">Filter（调 1 次）→ 物化全量结果</text>
+  <!-- Curved next() arrows DOWN on left -->
+  <path d="M 122 197 C 82 197, 82 265, 118 265" fill="none" stroke="#dc2626" stroke-width="1.8" marker-end="url(#arr-red)"/>
+  <text x="58" y="234" class="mono small" fill="#b91c1c">next()</text>
 
-  <line x1="480" y1="344" x2="480" y2="362" stroke="#d97706" stroke-width="1.8" marker-end="url(#arr-a)"/>
+  <path d="M 122 265 C 82 265, 82 333, 118 333" fill="none" stroke="#dc2626" stroke-width="1.8" marker-end="url(#arr-red)"/>
+  <text x="58" y="302" class="mono small" fill="#b91c1c">next()</text>
 
-  <rect x="374" y="364" width="212" height="34" rx="7" fill="#ffffff" stroke="#f59e0b" stroke-width="1.4"/>
-  <text x="480" y="385" text-anchor="middle" class="font box-title">HashAgg（调 1 次）→ 聚合输出</text>
+  <path d="M 122 333 C 82 333, 82 401, 118 401" fill="none" stroke="#dc2626" stroke-width="1.8" marker-end="url(#arr-red)"/>
+  <text x="58" y="370" class="mono small" fill="#b91c1c">next()</text>
 
-  <rect x="348" y="408" width="264" height="74" rx="7" fill="#ffffff" stroke="#fde68a"/>
-  <text x="360" y="427" class="font box-title" fill="#b45309">瓶颈账本（1 亿行）：</text>
-  <text x="360" y="445" class="font small">• 跨算子调用：仅 3 次（函数税归零）</text>
-  <text x="360" y="461" class="font small">• 致命硬伤：中间结果远超 L2/L3 Cache</text>
-  <text x="360" y="476" class="font small">• 反复刷写 DRAM 带宽打满，易 OOM</text>
+  <!-- Straight UP arrows returning 1 tuple -->
+  <line x1="189" y1="382" x2="189" y2="356" stroke="#475569" stroke-width="1.8" marker-end="url(#arr-dark)"/>
+  <text x="200" y="373" class="mono small">1 tuple</text>
 
-  <!-- ==================== COLUMN 3: VECTORIZATION ==================== -->
-  <rect x="644" y="74" width="292" height="422" rx="10" fill="#ecfdf5" stroke="#34d399" stroke-width="1.8"/>
-  <rect x="658" y="88" width="122" height="22" rx="5" fill="#059669"/>
-  <text x="719" y="103" text-anchor="middle" class="font badge">Batch-at-a-Time</text>
-  <text x="658" y="130" class="font col-title">3. 向量化模型（现代 OLAP 主力）</text>
-  <text x="658" y="148" class="font small">DuckDB / ClickHouse / Velox 标配</text>
+  <line x1="189" y1="314" x2="189" y2="288" stroke="#475569" stroke-width="1.8" marker-end="url(#arr-dark)"/>
+  <text x="200" y="305" class="mono small">1 tuple</text>
 
-  <rect x="676" y="168" width="228" height="44" rx="7" fill="#ffffff" stroke="#059669" stroke-width="1.5"/>
-  <text x="790" y="187" text-anchor="middle" class="font box-title" fill="#047857">TableScan（按批填 2048～4096 行）</text>
-  <text x="790" y="203" text-anchor="middle" class="font small">延迟物化：先只读过滤列 status / dt</text>
+  <line x1="189" y1="246" x2="189" y2="220" stroke="#475569" stroke-width="1.8" marker-end="url(#arr-dark)"/>
+  <text x="200" y="237" class="mono small">1 tuple</text>
 
-  <line x1="790" y1="212" x2="790" y2="238" stroke="#059669" stroke-width="1.8" marker-end="url(#arr-g)"/>
+  <!-- Bottom Card Col 1 -->
+  <rect x="38" y="440" width="264" height="86" rx="8" fill="#fef2f2" stroke="#fecaca"/>
+  <text x="50" y="460" class="font box-title" fill="#b91c1c">1 亿行代价：约 3 亿次虚函数调用</text>
+  <text x="50" y="480" class="font small">• 控制流向下拉、数据逐行向上冒</text>
+  <text x="50" y="498" class="font small">• 优点：省内存、天然支持 LIMIT 早停</text>
+  <text x="50" y="515" class="font small">• 痛点：难内联、难 SIMD、分支预测差</text>
 
-  <rect x="668" y="242" width="244" height="58" rx="7" fill="#d1fae5" stroke="#059669" stroke-width="1.6"/>
-  <text x="790" y="261" text-anchor="middle" class="font box-title" fill="#065f46">DataChunk（常驻 CPU L1/L2 Cache）</text>
-  <text x="790" y="278" text-anchor="middle" class="mono small">INT64×4096 = 32KB · sel_vec = 8KB</text>
-  <text x="790" y="293" text-anchor="middle" class="font small" fill="#047857">Filter 零拷贝只写命中下标 sel_vec[]</text>
+  <!-- ==================== COL 2: MATERIALIZATION (ALL ROWS) ==================== -->
+  <rect x="334" y="128" width="292" height="412" rx="10" fill="#ffffff" stroke="#fcd34d" stroke-width="1.5"/>
+  <rect x="348" y="140" width="136" height="22" rx="5" fill="#d97706"/>
+  <text x="416" y="155" text-anchor="middle" class="font tag">2. 全量物化模型</text>
+  <text x="492" y="156" class="font small" fill="#b45309">整表一次算完</text>
 
-  <line x1="790" y1="300" x2="790" y2="334" stroke="#059669" stroke-width="1.8" marker-end="url(#arr-g)"/>
-  <text x="800" y="321" class="font small" fill="#047857">仅 2.4 万次批调用</text>
+  <!-- Bottom-up Data Flow Col 2 (x=384..576, center=480) -->
+  <rect x="394" y="178" width="172" height="34" rx="8" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+  <text x="480" y="200" text-anchor="middle" class="font op-txt">Print（调 1 次）</text>
 
-  <rect x="676" y="338" width="228" height="54" rx="7" fill="#ffffff" stroke="#059669" stroke-width="1.5"/>
-  <text x="790" y="357" text-anchor="middle" class="font box-title" fill="#047857">HashAgg（按 sel_vec 紧循环）</text>
-  <text x="790" y="373" text-anchor="middle" class="font small">仅对命中行回取 amount 列并原地复用</text>
-  <text x="790" y="387" text-anchor="middle" class="font small">同一块 DataChunk 内存进入下一批</text>
+  <line x1="480" y1="234" x2="480" y2="216" stroke="#d97706" stroke-width="1.8" marker-end="url(#arr-amber)"/>
 
-  <rect x="658" y="408" width="264" height="74" rx="7" fill="#ffffff" stroke="#a7f3d0"/>
-  <text x="670" y="427" class="font box-title" fill="#047857">完美折中账本（1 亿行）：</text>
-  <text x="670" y="445" class="font small">• 调度压低 4,000 倍，全程 SIMD 满速</text>
-  <text x="670" y="461" class="font small">• 活跃数据锁死 L1/L2，远离 DRAM 墙</text>
-  <text x="670" y="476" class="font small">• 天然支持 LIMIT 早停与延迟物化</text>
+  <rect x="394" y="236" width="172" height="34" rx="8" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+  <text x="480" y="258" text-anchor="middle" class="font op-txt">HashAgg（调 1 次）</text>
+
+  <!-- HUGE DRAM Slab 2 -->
+  <line x1="480" y1="286" x2="480" y2="274" stroke="#dc2626" stroke-width="2" marker-end="url(#arr-red)"/>
+  <rect x="356" y="286" width="248" height="30" rx="5" fill="#fee2e2" stroke="#dc2626" stroke-dasharray="4 2"/>
+  <text x="480" y="305" text-anchor="middle" class="mono small" fill="#b91c1c">物化全量中间表 → DRAM (360 MB!)</text>
+  <line x1="480" y1="332" x2="480" y2="320" stroke="#dc2626" stroke-width="2" marker-end="url(#arr-red)"/>
+
+  <rect x="394" y="332" width="172" height="34" rx="8" fill="#ffedd5" stroke="#ea580c" stroke-width="1.5"/>
+  <text x="480" y="354" text-anchor="middle" class="font op-txt">Filter（调 1 次）</text>
+
+  <line x1="480" y1="386" x2="480" y2="370" stroke="#d97706" stroke-width="1.8" marker-end="url(#arr-amber)"/>
+  <text x="492" y="381" class="mono muted">all 100M rows</text>
+
+  <rect x="394" y="386" width="172" height="34" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="480" y="408" text-anchor="middle" class="font op-txt">TableScan（调 1 次）</text>
+
+  <!-- Bottom Card Col 2 -->
+  <rect x="348" y="440" width="264" height="86" rx="8" fill="#fffbeb" stroke="#fde68a"/>
+  <text x="360" y="460" class="font box-title" fill="#b45309">1 亿行代价：仅 3 次函数调用</text>
+  <text x="360" y="480" class="font small">• 消灭虚函数税，循环极度紧凑</text>
+  <text x="360" y="498" class="font small">• 硬伤：巨型中间表击穿 L2/L3 缓存</text>
+  <text x="360" y="515" class="font small">• 刷写 DRAM 带宽打满，极易 OOM</text>
+
+  <!-- ==================== COL 3: VECTORIZATION (BATCH IN L1 CACHE) ==================== -->
+  <rect x="644" y="128" width="292" height="412" rx="10" fill="#ffffff" stroke="#34d399" stroke-width="1.8"/>
+  <rect x="658" y="140" width="144" height="22" rx="5" fill="#059669"/>
+  <text x="730" y="155" text-anchor="middle" class="font tag">3. 向量化 Vectorized</text>
+  <text x="808" y="156" class="font small" fill="#047857">批处理（L1 驻留）</text>
+
+  <!-- Operator Stack Col 3 (x=760..898, center=829) -->
+  <rect x="760" y="178" width="138" height="38" rx="8" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+  <text x="829" y="202" text-anchor="middle" class="font op-txt">Print</text>
+
+  <rect x="760" y="246" width="138" height="38" rx="8" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+  <text x="829" y="270" text-anchor="middle" class="font op-txt">HashAgg</text>
+
+  <rect x="760" y="314" width="138" height="38" rx="8" fill="#ffedd5" stroke="#ea580c" stroke-width="1.5"/>
+  <text x="829" y="338" text-anchor="middle" class="font op-txt">Filter (SIMD)</text>
+
+  <rect x="760" y="382" width="138" height="38" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="829" y="406" text-anchor="middle" class="font op-txt">TableScan</text>
+
+  <!-- Curved batch() arrows DOWN on left -->
+  <path d="M 760 197 C 718 197, 718 265, 756 265" fill="none" stroke="#059669" stroke-width="1.8" marker-end="url(#arr-green)"/>
+  <text x="658" y="234" class="mono small" fill="#047857">batch()</text>
+
+  <path d="M 760 265 C 718 265, 718 333, 756 333" fill="none" stroke="#059669" stroke-width="1.8" marker-end="url(#arr-green)"/>
+  <text x="658" y="302" class="mono small" fill="#047857">batch()</text>
+
+  <path d="M 760 333 C 718 333, 718 401, 756 401" fill="none" stroke="#059669" stroke-width="1.8" marker-end="url(#arr-green)"/>
+  <text x="658" y="370" class="mono small" fill="#047857">batch()</text>
+
+  <!-- Straight UP wide arrows returning DataChunk (4096 rows) -->
+  <line x1="829" y1="382" x2="829" y2="356" stroke="#059669" stroke-width="2.6" marker-end="url(#arr-green)"/>
+  <text x="840" y="373" class="mono small" fill="#065f46">4096行</text>
+
+  <line x1="829" y1="314" x2="829" y2="288" stroke="#059669" stroke-width="2.6" marker-end="url(#arr-green)"/>
+  <text x="840" y="305" class="mono small" fill="#065f46">+sel_vec</text>
+
+  <line x1="829" y1="246" x2="829" y2="220" stroke="#059669" stroke-width="2.6" marker-end="url(#arr-green)"/>
+  <text x="840" y="237" class="mono small" fill="#065f46">groups</text>
+
+  <!-- Bottom Card Col 3 -->
+  <rect x="658" y="440" width="264" height="86" rx="8" fill="#ecfdf5" stroke="#a7f3d0"/>
+  <text x="670" y="460" class="font box-title" fill="#047857">1 亿行代价：仅 2.4 万次批调用</text>
+  <text x="670" y="480" class="font small">• DataChunk (32KB) 锁死 L1/L2 Cache</text>
+  <text x="670" y="498" class="font small">• Filter 零拷贝只写下标 sel_vec[]</text>
+  <text x="670" y="515" class="font small">• 原地复用缓冲，完美释放 AVX2 算力</text>
 </svg>

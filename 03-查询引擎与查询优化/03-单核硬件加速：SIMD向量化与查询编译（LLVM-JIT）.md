@@ -234,6 +234,10 @@ GROUP BY o.user_tier;
 Thomas Neumann 在 **HyPer** 论文（PVLDB 2011）中提出了 **Data-Centric（以数据为中心）查询编译**：
 **别按算子把菜盛进盛出了！干脆在执行前针对这条 SQL 现场生成一段原生机器码，把 `Scan → Filter → HashProbe → Project → HashAgg` 融合成单层紧密 `for` 循环——一行数据一旦加载进 CPU 寄存器，就一口气算完所有表达式并穿过全部非阻塞算子，直到撞上必须存盘/建表的 Pipeline Breaker（如 `HashBuild`、`Sort`）才落回内存。**
 
+对照下面这张“火山拉模式 vs 推模式编译融合”同色系对照图，每一段融合后的循环代码是怎么从算子直译出来的，一眼就能看明白：
+
+![控制流大反转：Pull 拉模式（Volcano）vs Push 推模式与查询编译代码融合](../assets/diagrams/pull-vs-push-compiled-model.svg)
+
 直接对比编译前后的代码长什么样，一眼秒懂差距：
 
 ```cpp
